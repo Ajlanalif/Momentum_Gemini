@@ -254,7 +254,7 @@ router.get('/:id/stats', async (req: AuthRequest, res: Response) => {
 
     const totalMilestones = skill.milestones.length;
     // Count completed milestones using status field (fallback to completed boolean for backward compatibility)
-    const completedMilestones = skill.milestones.filter(m => 
+    const completedMilestones = skill.milestones.filter((m: any) => 
       m.status === 'completed' || (m.status === null && m.completed)
     ).length;
     const progress = totalMilestones > 0 ? (completedMilestones / totalMilestones) * 100 : 0;
@@ -730,7 +730,7 @@ router.post('/recommendations/generate', async (req: AuthRequest, res: Response)
 
     for (const skill of skills) {
       // Find incomplete milestones
-      const incompleteMilestones = skill.milestones.filter(m => !m.completed);
+      const incompleteMilestones = skill.milestones.filter((m: any) => !m.completed);
       
       if (incompleteMilestones.length > 0 && skill.progress < 100) {
         const nextMilestone = incompleteMilestones[0];
@@ -971,7 +971,7 @@ router.get('/generate/suggestions', async (req: AuthRequest, res: Response) => {
     // Call AI service
     const suggestions = await getSkillSuggestions({
       user_id: userId,
-      courses: courses.map(c => ({ courseName: c.courseName })),
+      courses: courses.map((c: any) => ({ courseName: c.courseName })),
       existing_skills: existingSkills,
       education_level: user?.educationLevel || undefined,
       major: user?.major || undefined,
@@ -1023,7 +1023,7 @@ router.post('/generate/roadmap', async (req: AuthRequest, res: Response) => {
     const roadmap = await generateSkillRoadmap({
       user_id: userId,
       skill_name: skillName,
-      courses: courses.map(c => ({ courseName: c.courseName })),
+      courses: courses.map((c: any) => ({ courseName: c.courseName })),
       existing_skills: existingSkills,
       education_level: user?.educationLevel || undefined,
       major: user?.major || undefined,
@@ -1045,7 +1045,7 @@ async function updateSkillProgress(skillId: string) {
   const milestones = await prisma.milestone.findMany({ where: { skillId } });
   const totalMilestones = milestones.length;
   // Count completed milestones using status field (fallback to completed boolean for backward compatibility)
-  const completedMilestones = milestones.filter(m => 
+  const completedMilestones = milestones.filter((m: any) => 
     m.status === 'completed' || (m.status === null && m.completed)
   ).length;
   const progress = totalMilestones > 0 ? (completedMilestones / totalMilestones) * 100 : 0;

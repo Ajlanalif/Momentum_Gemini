@@ -1,18 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { 
-  Sparkles, 
   BookOpen, 
   Target, 
   TrendingUp, 
   Calendar, 
   Wallet, 
   Brain, 
-  CheckCircle2,
   ArrowRight,
-  Zap,
-  Shield,
-  BarChart3,
   Mail,
   Facebook,
   Twitter,
@@ -38,7 +33,7 @@ export function LandingPage() {
   const [email, setEmail] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'annual'>('monthly');
-  const [currency, setCurrency] = useState<'USD' | 'BDT'>('USD');
+  const [currency, setCurrency] = useState<'USD' | 'BDT'>('BDT');
   const [showScrollTop, setShowScrollTop] = useState(false);
 
   const scrollToSection = (id: string) => {
@@ -116,91 +111,97 @@ export function LandingPage() {
   // Feature comparison data based on the feature gating table
   const features = [
     {
-      name: 'AI Daily Planner',
-      free: 'Limited (3/day)',
-      pro: 'Unlimited',
-      campus: 'Shared planning templates'
+      name: 'Daily Planner & Tasks',
+      free: 'Full access',
+      pro: 'Full access',
+      campus: 'University-wide dashboards'
     },
     {
-      name: 'Academic Tracker',
-      free: 'Manual',
-      pro: 'Auto-schedule + reminders',
+      name: 'Class & Course Management',
+      free: 'Full access',
+      pro: 'Full access',
       campus: 'Shared class tracking'
     },
     {
-      name: 'Academic Syllabus & Study Plan Generation',
-      free: 'Limited (1 time per account)',
+      name: 'Attendance Tracking',
+      free: 'Full access',
+      pro: 'Full access',
+      campus: 'Admin reports'
+    },
+    {
+      name: 'Expense & Budget Tracker',
+      free: 'Full access',
+      pro: 'Full access',
+      campus: 'Shared budgets'
+    },
+    {
+      name: 'Skill Tracking',
+      free: 'Full access',
+      pro: 'Full access',
+      campus: 'Group skill goals'
+    },
+    {
+      name: 'Habit Tracker',
+      free: 'Full access',
+      pro: 'Full access',
+      campus: 'Team wellness tracking'
+    },
+    {
+      name: 'Journal & Notes',
+      free: 'Full access',
+      pro: 'Full access',
+      campus: 'Sentiment reports'
+    },
+    {
+      name: 'Mind Mapping',
+      free: 'Full access',
+      pro: 'Full access + AI generation',
+      campus: 'Shared mind maps'
+    },
+    {
+      name: 'AI Chat Assistant',
+      free: '50 messages/day',
+      pro: 'Unlimited',
+      campus: 'Unlimited + team chat'
+    },
+    {
+      name: 'AI Daily Plans',
+      free: '5 plans/day',
+      pro: 'Unlimited + rebalancing',
+      campus: 'Custom AI models'
+    },
+    {
+      name: 'AI Skill Roadmap Generation',
+      free: '5 Per Day',
+      pro: 'Unlimited',
+      campus: 'Syllabus-trained'
+    },
+    {
+      name: 'AI Study Plan Generation',
+      free: '5 Per Day',
       pro: 'Unlimited',
       campus: 'Shared templates'
     },
     {
-      name: 'AI Chat Assistant',
-      free: '10 messages/day',
-      pro: '100 messages/day (10x)',
-      campus: 'Unlimited + team chat'
+      name: 'AI Insights & Analytics',
+      free: 'Basic summary',
+      pro: 'Full analytics + trends',
+      campus: 'Department insights'
     },
     {
-      name: 'Skill Development',
-      free: 'Limited (1 generation per account)',
-      pro: 'Unlimited AI generation',
-      campus: 'Group skill goals'
-    },
-    {
-      name: 'Expense Tracker',
-      free: 'Manual only',
-      pro: 'Auto-category',
-      campus: 'Shared budgets'
-    },
-    {
-      name: 'Habit Tracker',
-      free: '3 habits',
-      pro: 'Unlimited',
-      campus: 'Team wellness tracking'
-    },
-    {
-      name: 'Journal & Reflection',
-      free: 'Manual',
-      pro: 'AI summaries',
-      campus: 'Anonymous sentiment reports'
-    },
-    {
-      name: 'AI Summary Dashboard',
-      free: 'Daily summary only',
-      pro: 'Daily + Monthly summaries',
-      campus: 'Department-level insights'
-    },
-    {
-      name: 'Notification Summary',
+      name: 'Priority Support',
       free: null,
       pro: 'Available',
-      campus: 'Team notifications'
-    },
-    {
-      name: 'Embeddings Personalization',
-      free: null,
-      pro: 'Basic',
-      campus: 'Shared embeddings for tutoring'
-    },
-    {
-      name: 'Integrations (Calendar, Notion, Google)',
-      free: null,
-      pro: 'Available',
-      campus: 'Org-level API'
-    },
-    {
-      name: 'PWA Support',
-      free: 'Available',
-      pro: 'Available',
-      campus: 'Available'
+      campus: 'Dedicated support'
     }
   ];
 
   // Calculate pricing
   const getProPrice = () => {
     if (currency === 'BDT') {
-      // Bangladesh pricing: 500 taka monthly, 300 taka first month, 15% annual discount
+      // Bangladesh pricing: 300 taka monthly, 100 taka first month, 15% annual discount
       if (billingPeriod === 'annual') {
-        const monthlyPrice = 500;
+        const monthlyPrice = 300;
         const annualPrice = monthlyPrice * 12;
         const discount = annualPrice * 0.15;
         return {
@@ -211,8 +212,8 @@ export function LandingPage() {
         };
       } else {
         return {
-          monthly: 500,
-          firstMonth: 300,
+          monthly: 300,
+          firstMonth: 100,
           annual: null,
           originalAnnual: null,
           discountPercent: null
@@ -412,33 +413,48 @@ export function LandingPage() {
           <div className="grid md:grid-cols-2 gap-6 md:gap-8 items-center">
             {/* Left Side - Content */}
             <div>
-              {/* Title */}
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-foreground mb-4 md:mb-6 leading-tight">
-                Your Personal
-                <span className="block text-primary mt-2">
-                  AI Student Assistant
-                </span>
+              {/* Logo Text */}
+              <h1 
+                className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold mb-2 md:mb-3 tracking-wide"
+                style={{
+                  fontFamily: 'Georgia, "Times New Roman", Times, serif',
+                  color: '#1e3a5f',
+                  textShadow: '2px 2px 4px rgba(30, 58, 95, 0.3), 4px 4px 8px rgba(30, 58, 95, 0.15)'
+                }}
+              >
+                MOMENTUM
               </h1>
 
+              {/* Slogan - centered with MOMENTUM */}
+              <p 
+                className="text-base sm:text-lg md:text-xl font-medium text-primary mb-5 md:mb-6 italic"
+                style={{ 
+                  fontFamily: 'Georgia, "Times New Roman", Times, serif',
+                  letterSpacing: '0.05em'
+                }}
+              >
+                Balance Made Smart
+              </p>
+
               {/* Description */}
-              <p className="text-base md:text-lg text-muted-foreground mb-6 md:mb-8 max-w-xl">
+              <p className="text-sm md:text-base text-muted-foreground mb-5 md:mb-6 max-w-xl">
                 Organize your academics, develop skills, manage finances, and boost productivity with 
                 intelligent AI-powered insights and personalized recommendations.
               </p>
 
               {/* CTAs */}
-              <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex flex-col sm:flex-row gap-3">
                 <Button 
-                  size="lg" 
-                  className="text-lg px-8 bg-primary hover:bg-primary/90"
-                  onClick={() => navigate('/auth')}
+                  size="default" 
+                  className="text-base px-6 bg-primary hover:bg-primary/90"
+                  onClick={() => navigate('/register')}
                 >
                   Get Started Free
                 </Button>
                 <Button 
-                  size="lg" 
+                  size="default" 
                   variant="outline" 
-                  className="text-lg px-8"
+                  className="text-base px-6"
                   onClick={() => navigate('/auth')}
                 >
                   Sign In
@@ -535,7 +551,7 @@ export function LandingPage() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-6 md:mb-8">
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-foreground mb-3 md:mb-4">
-              Pricing - Why to buy / How it helps
+              Pricing
             </h2>
             <p className="text-base md:text-lg text-muted-foreground px-4">
               Choose the plan that works best for you. All plans include our core features.
@@ -642,7 +658,7 @@ export function LandingPage() {
                           <div>
                             <div className="flex items-baseline gap-2 justify-center flex-wrap">
                               <span className="text-4xl font-bold text-foreground">
-                                {currency === 'BDT' ? '৳' : '$'}{plan.monthlyPrice.toFixed(2)}
+                                {currency === 'BDT' ? '৳' : '$'}{plan.monthlyPrice?.toFixed(2)}
                               </span>
                               <span className="text-2xl font-bold text-muted-foreground line-through">
                                 {currency === 'BDT' ? '৳' : '$'}{(plan.originalAnnual! / 12).toFixed(2)}

@@ -253,10 +253,10 @@ export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalPro
       try {
         await skillsAPI.updateMilestone(milestone.id, {
           name: updatedData.name,
-          startDate: updatedData.startDate || null,
-          dueDate: updatedData.dueDate || null,
-          estimatedHours: updatedData.estimatedHours ? parseFloat(updatedData.estimatedHours) : null,
-          daysAllocated: updatedData.daysAllocated ? parseInt(updatedData.daysAllocated) : null
+          startDate: updatedData.startDate || undefined,
+          dueDate: updatedData.dueDate || undefined,
+          estimatedHours: updatedData.estimatedHours ? parseFloat(updatedData.estimatedHours) : undefined,
+          daysAllocated: updatedData.daysAllocated ? parseInt(updatedData.daysAllocated) : undefined
         });
         if (onSave) {
           onSave();
@@ -662,8 +662,6 @@ export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalPro
                           const start = new Date(e.target.value);
                           const due = new Date(newMilestoneDueDate);
                           if (!isNaN(start.getTime()) && !isNaN(due.getTime()) && due >= start) {
-                            const diffTime = due.getTime() - start.getTime();
-                            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
                             // Days will be auto-calculated in handleAddMilestone
                           }
                         }
@@ -686,8 +684,6 @@ export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalPro
                           const start = new Date(newMilestoneStartDate);
                           const due = new Date(e.target.value);
                           if (!isNaN(start.getTime()) && !isNaN(due.getTime()) && due >= start) {
-                            const diffTime = due.getTime() - start.getTime();
-                            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
                             // Days will be auto-calculated in handleAddMilestone
                           }
                         }
@@ -734,9 +730,6 @@ export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalPro
                     
                     // Sort milestones: in-progress at top, pending with near due dates next, completed at bottom
                     const sortedMilestones = [...milestones].sort((a: any, b: any) => {
-                      const statusA = a.status?.toLowerCase() || (a.completed ? 'completed' : 'pending');
-                      const statusB = b.status?.toLowerCase() || (b.completed ? 'completed' : 'pending');
-                      
                       // Helper to check if due date is near (within 7 days)
                       const isDueDateNear = (dueDate: string | null | undefined): boolean => {
                         if (!dueDate) return false;
