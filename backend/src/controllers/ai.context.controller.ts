@@ -27,12 +27,30 @@ export const getContext = async (req: Request, res: Response) => {
       }
     });
 
+    // Fetch courses (exclude subjects which have description = 'Subject from onboarding')
     const courses = await prisma.course.findMany({
-      where: { userId },
+      where: { 
+        userId,
+        OR: [
+          { description: null },
+          { NOT: { description: 'Subject from onboarding' } }
+        ]
+      },
       select: {
         courseName: true,
         courseCode: true,
         credits: true
+      }
+    });
+
+    // Fetch subjects (courses with description = 'Subject from onboarding')
+    const subjectRecords = await prisma.course.findMany({
+      where: { 
+        userId,
+        description: 'Subject from onboarding'
+      },
+      select: {
+        courseName: true
       }
     });
 
@@ -68,8 +86,14 @@ export const getContext = async (req: Request, res: Response) => {
         year: user?.year || null,
         major: user?.major || '',
         board: user?.board || '',
+        medium: '', // Not stored in DB yet
+        department: '', // Not stored in DB yet
+        semester: '', // Not stored in DB yet
+        program: '', // Not stored in DB yet
+        researchArea: '', // Not stored in DB yet
         expectedGraduation: user?.expectedGraduation || null
       },
+      subjects: subjectRecords.map(s => s.courseName),
       courses: courses.map(c => ({
         name: c.courseName,
         code: c.courseCode,
@@ -133,9 +157,18 @@ export const updateContext = async (req: Request, res: Response) => {
         });
       }
 
-      // Update courses (delete old, create new)
+      // Update courses (delete old courses only, not subjects)
       if (structured.courses) {
-        await prisma.course.deleteMany({ where: { userId } });
+        // Delete only courses (not subjects)
+        await prisma.course.deleteMany({ 
+          where: { 
+            userId,
+            OR: [
+              { description: null },
+              { NOT: { description: 'Subject from onboarding' } }
+            ]
+          } 
+        });
         for (const course of structured.courses) {
           await prisma.course.create({
             data: {
@@ -145,6 +178,31 @@ export const updateContext = async (req: Request, res: Response) => {
               credits: course.credits || null
             }
           });
+        }
+      }
+
+      // Update subjects (stored as courses with special description)
+      if (structured.subjects && Array.isArray(structured.subjects)) {
+        // Delete old subjects
+        await prisma.course.deleteMany({ 
+          where: { 
+            userId,
+            description: 'Subject from onboarding'
+          } 
+        });
+        // Create new subjects
+        for (const subject of structured.subjects) {
+          if (subject && typeof subject === 'string' && subject.trim()) {
+            await prisma.course.create({
+              data: {
+                userId,
+                courseName: subject.trim(),
+                courseCode: `SUBJECT-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                credits: null,
+                description: 'Subject from onboarding'
+              }
+            });
+          }
         }
       }
 

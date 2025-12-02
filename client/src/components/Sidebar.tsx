@@ -18,6 +18,7 @@ import {
   Network
 } from 'lucide-react';
 import { cn } from './ui/utils';
+import { useAuth } from '../lib/useAuth';
 
 interface SidebarProps {
   activeSection: string;
@@ -28,6 +29,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, onMobileToggle, onCollapseChange }: SidebarProps) {
+  const { logout } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(() => {
     const saved = localStorage.getItem('sidebarCollapsed');
     return saved ? JSON.parse(saved) : false;
@@ -221,16 +223,21 @@ export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, 
         <div className="space-y-1">
           {footerItems.map((item) => {
             const Icon = item.icon;
+            const isActive = activeSection === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => {
-                  onSectionChange(item.id);
-                  onMobileToggle?.();
+                  if (item.id === 'logout') {
+                    logout();
+                  } else {
+                    onSectionChange(item.id);
+                  }
                 }}
                 className={cn(
                   "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-primary transition-all duration-200 group",
-                  isCollapsed && "justify-center"
+                  isCollapsed && "justify-center",
+                  isActive && "bg-sidebar-accent"
                 )}
                 title={isCollapsed ? item.label : undefined}
               >

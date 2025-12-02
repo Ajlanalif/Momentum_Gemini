@@ -37,8 +37,14 @@ interface StructuredContext {
     year: number | null;
     major: string;
     board: string;
+    medium: string;
+    department: string;
+    semester: string;
+    program: string;
+    researchArea: string;
     expectedGraduation: string | null;
   };
+  subjects: string[];
   courses: Array<{
     name: string;
     code: string;
@@ -62,6 +68,7 @@ export function ContextWindow({ open, onOpenChange }: ContextWindowProps) {
   const [unstructured, setUnstructured] = useState('');
   const [newCourse, setNewCourse] = useState({ name: '', code: '', credits: '' });
   const [newSkill, setNewSkill] = useState({ name: '', category: 'General', level: 'beginner' });
+  const [newSubject, setNewSubject] = useState('');
 
   useEffect(() => {
     if (open) {
@@ -81,7 +88,32 @@ export function ContextWindow({ open, onOpenChange }: ContextWindowProps) {
       }>('/ai/context');
 
       if (response.success && response.data) {
-        setStructured(response.data.structured);
+        // Ensure all fields have default values
+        const data = response.data.structured;
+        const normalizedStructured: StructuredContext = {
+          user: {
+            firstName: data.user?.firstName || '',
+            lastName: data.user?.lastName || '',
+            educationLevel: data.user?.educationLevel || '',
+            institution: data.user?.institution || '',
+            class: data.user?.class || '',
+            group: data.user?.group || '',
+            year: data.user?.year || null,
+            major: data.user?.major || '',
+            board: data.user?.board || '',
+            medium: data.user?.medium || '',
+            department: data.user?.department || '',
+            semester: data.user?.semester || '',
+            program: data.user?.program || '',
+            researchArea: data.user?.researchArea || '',
+            expectedGraduation: data.user?.expectedGraduation || null
+          },
+          subjects: data.subjects || [],
+          courses: data.courses || [],
+          skills: data.skills || [],
+          finances: data.finances || null
+        };
+        setStructured(normalizedStructured);
         setUnstructured(response.data.unstructured || '');
       }
     } catch (error: any) {
@@ -168,6 +200,28 @@ export function ContextWindow({ open, onOpenChange }: ContextWindowProps) {
       setStructured({
         ...structured,
         skills: structured.skills.filter((_, i) => i !== index)
+      });
+    }
+  };
+
+  const addSubject = () => {
+    if (newSubject.trim() && structured) {
+      setStructured({
+        ...structured,
+        subjects: [
+          ...structured.subjects,
+          newSubject.trim()
+        ]
+      });
+      setNewSubject('');
+    }
+  };
+
+  const removeSubject = (index: number) => {
+    if (structured) {
+      setStructured({
+        ...structured,
+        subjects: structured.subjects.filter((_, i) => i !== index)
       });
     }
   };
@@ -265,6 +319,19 @@ export function ContextWindow({ open, onOpenChange }: ContextWindowProps) {
                         }
                       />
                     </div>
+                    <div>
+                      <Label>Expected Graduation</Label>
+                      <Input
+                        type="date"
+                        value={structured.user.expectedGraduation ? structured.user.expectedGraduation.split('T')[0] : ''}
+                        onChange={(e) =>
+                          setStructured({
+                            ...structured,
+                            user: { ...structured.user, expectedGraduation: e.target.value || null }
+                          })
+                        }
+                      />
+                    </div>
                     {structured.user.educationLevel === 'school' && (
                       <>
                         <div>
@@ -281,15 +348,74 @@ export function ContextWindow({ open, onOpenChange }: ContextWindowProps) {
                         </div>
                         <div>
                           <Label>Group</Label>
-                          <Input
+                          <Select
                             value={structured.user.group}
-                            onChange={(e) =>
+                            onValueChange={(value: string) =>
                               setStructured({
                                 ...structured,
-                                user: { ...structured.user, group: e.target.value }
+                                user: { ...structured.user, group: value }
                               })
                             }
-                          />
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select group" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="science">Science</SelectItem>
+                              <SelectItem value="commerce">Commerce</SelectItem>
+                              <SelectItem value="arts">Arts</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Board</Label>
+                          <Select
+                            value={structured.user.board}
+                            onValueChange={(value: string) =>
+                              setStructured({
+                                ...structured,
+                                user: { ...structured.user, board: value }
+                              })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select board" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="dhaka">Dhaka</SelectItem>
+                              <SelectItem value="rajshahi">Rajshahi</SelectItem>
+                              <SelectItem value="chittagong">Chittagong</SelectItem>
+                              <SelectItem value="sylhet">Sylhet</SelectItem>
+                              <SelectItem value="khulna">Khulna</SelectItem>
+                              <SelectItem value="barisal">Barisal</SelectItem>
+                              <SelectItem value="comilla">Comilla</SelectItem>
+                              <SelectItem value="dinajpur">Dinajpur</SelectItem>
+                              <SelectItem value="jessore">Jessore</SelectItem>
+                              <SelectItem value="mymensingh">Mymensingh</SelectItem>
+                              <SelectItem value="madrasah">Madrasah</SelectItem>
+                              <SelectItem value="technical">Technical</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Medium</Label>
+                          <Select
+                            value={structured.user.medium}
+                            onValueChange={(value: string) =>
+                              setStructured({
+                                ...structured,
+                                user: { ...structured.user, medium: value }
+                              })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select medium" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="bangla">Bangla</SelectItem>
+                              <SelectItem value="english">English</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       </>
                     )}
@@ -320,10 +446,162 @@ export function ContextWindow({ open, onOpenChange }: ContextWindowProps) {
                             }
                           />
                         </div>
+                        {structured.user.educationLevel === 'college' && (
+                          <div>
+                            <Label>Group</Label>
+                            <Select
+                              value={structured.user.group}
+                              onValueChange={(value: string) =>
+                                setStructured({
+                                  ...structured,
+                                  user: { ...structured.user, group: value }
+                                })
+                              }
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select group" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="science">Science</SelectItem>
+                                <SelectItem value="commerce">Commerce</SelectItem>
+                                <SelectItem value="arts">Arts</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                        {structured.user.educationLevel === 'university' && (
+                          <>
+                            <div>
+                              <Label>Department</Label>
+                              <Input
+                                value={structured.user.department}
+                                placeholder="e.g., Computer Science and Engineering"
+                                onChange={(e) =>
+                                  setStructured({
+                                    ...structured,
+                                    user: { ...structured.user, department: e.target.value }
+                                  })
+                                }
+                              />
+                            </div>
+                            <div>
+                              <Label>Semester</Label>
+                              <Input
+                                value={structured.user.semester}
+                                placeholder="e.g., 5th, Fall 2024"
+                                onChange={(e) =>
+                                  setStructured({
+                                    ...structured,
+                                    user: { ...structured.user, semester: e.target.value }
+                                  })
+                                }
+                              />
+                            </div>
+                          </>
+                        )}
+                      </>
+                    )}
+                    {structured.user.educationLevel === 'graduate' && (
+                      <>
+                        <div>
+                          <Label>Program</Label>
+                          <Select
+                            value={structured.user.program}
+                            onValueChange={(value: string) =>
+                              setStructured({
+                                ...structured,
+                                user: { ...structured.user, program: value }
+                              })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select program" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="masters">Masters</SelectItem>
+                              <SelectItem value="phd">PhD</SelectItem>
+                              <SelectItem value="mba">MBA</SelectItem>
+                              <SelectItem value="postdoc">Post-Doc</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Major/Field</Label>
+                          <Input
+                            value={structured.user.major}
+                            placeholder="e.g., Machine Learning, Economics"
+                            onChange={(e) =>
+                              setStructured({
+                                ...structured,
+                                user: { ...structured.user, major: e.target.value }
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <Label>Research Area</Label>
+                          <Input
+                            value={structured.user.researchArea}
+                            placeholder="e.g., Natural Language Processing"
+                            onChange={(e) =>
+                              setStructured({
+                                ...structured,
+                                user: { ...structured.user, researchArea: e.target.value }
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <Label>Year</Label>
+                          <Input
+                            type="number"
+                            value={structured.user.year || ''}
+                            placeholder="e.g., 2"
+                            onChange={(e) =>
+                              setStructured({
+                                ...structured,
+                                user: { ...structured.user, year: e.target.value ? parseInt(e.target.value) : null }
+                              })
+                            }
+                          />
+                        </div>
                       </>
                     )}
                   </div>
                 </div>
+
+                {/* Subjects - for school/college students */}
+                {(structured.user.educationLevel === 'school' || structured.user.educationLevel === 'college') && (
+                  <div className="space-y-4 p-4 border rounded-lg">
+                    <h3 className="font-semibold">Subjects</h3>
+                    <p className="text-sm text-gray-500">Add the subjects you're currently studying</p>
+                    <div className="flex flex-wrap gap-2">
+                      {structured.subjects.map((subject, index) => (
+                        <div key={index} className="flex items-center gap-1 px-3 py-1 bg-violet-50 text-violet-700 rounded-full">
+                          <span className="font-medium">{subject}</span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 w-5 p-0 hover:bg-violet-100"
+                            onClick={() => removeSubject(index)}
+                          >
+                            <X className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Subject name (e.g., Physics, Math, English)"
+                        value={newSubject}
+                        onChange={(e) => setNewSubject(e.target.value)}
+                        className="flex-1"
+                        onKeyDown={(e) => e.key === 'Enter' && addSubject()}
+                      />
+                      <Button onClick={addSubject} size="sm">Add</Button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Courses */}
                 <div className="space-y-4 p-4 border rounded-lg">

@@ -608,10 +608,6 @@ export function Academics() {
           </Button>
           {!showArchived && (
             <>
-              <Button variant="outline" className="gap-2 hover:bg-primary/5 hover:border-primary/50 transition-all">
-                <Plus className="w-4 h-4" />
-                Add Notes
-              </Button>
               <Button onClick={handleAddCourse} className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all">
                 <Plus className="w-4 h-4" />
                 {getAddButtonText()}

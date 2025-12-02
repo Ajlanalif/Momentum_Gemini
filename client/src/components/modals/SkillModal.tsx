@@ -19,6 +19,7 @@ interface SkillModalProps {
 
 export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalProps) {
   const [loading, setLoading] = useState(false);
+  const [deletingMilestoneId, setDeletingMilestoneId] = useState<string | null>(null);
   const [currentTab, setCurrentTab] = useState<'basic' | 'milestones' | 'resources'>('basic');
 
   // Basic Info
@@ -280,8 +281,12 @@ export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalPro
     
     // If editing and milestone has an id, delete from backend
     if (mode === 'edit' && milestone.id) {
+      // Prevent double-clicking
+      if (deletingMilestoneId === milestone.id) return;
+      
       if (!confirm('Delete this milestone?')) return;
       
+      setDeletingMilestoneId(milestone.id);
       try {
         await skillsAPI.deleteMilestone(milestone.id);
         setMilestones(milestones.filter((_, i) => i !== index));
@@ -290,9 +295,21 @@ export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalPro
         if (onSave) {
           onSave();
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error('Error deleting milestone:', error);
-        alert('Failed to delete milestone');
+        const errorMessage = error?.message?.toLowerCase() || '';
+        // Handle 404 as "already deleted" - just remove from UI
+        if (errorMessage.includes('not found') || errorMessage.includes('404')) {
+          console.log('Milestone already deleted or not found, removing from UI');
+          setMilestones(milestones.filter((_, i) => i !== index));
+          if (onSave) {
+            onSave();
+          }
+        } else {
+          alert('Failed to delete milestone');
+        }
+      } finally {
+        setDeletingMilestoneId(null);
       }
     } else {
       // Just remove from local state for new milestones
@@ -975,6 +992,7 @@ export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalPro
                                     size="icon"
                                     className="h-8 w-8 text-muted-foreground hover:text-primary"
                                     onClick={() => handleEditMilestone(originalIndex)}
+                                    disabled={deletingMilestoneId === milestone.id}
                                   >
                                     <Pencil className="w-4 h-4" />
                                   </Button>
@@ -983,8 +1001,13 @@ export function SkillModal({ open, onClose, onSave, skill, mode }: SkillModalPro
                                     size="icon"
                                     className="h-8 w-8 text-muted-foreground hover:text-destructive"
                                     onClick={() => handleRemoveMilestone(originalIndex)}
+                                    disabled={deletingMilestoneId === milestone.id}
                                   >
-                                    <Trash2 className="w-4 h-4" />
+                                    {deletingMilestoneId === milestone.id ? (
+                                      <div className="w-4 h-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                    ) : (
+                                      <Trash2 className="w-4 h-4" />
+                                    )}
                                   </Button>
                                 </div>
                               </>

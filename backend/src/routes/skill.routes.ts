@@ -550,9 +550,18 @@ router.patch('/milestones/:id/toggle', async (req: AuthRequest, res: Response) =
 router.delete('/milestones/:id', async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+    console.log('Deleting milestone:', id, 'User:', req.userId);
+    
     const existing = await prisma.milestone.findUnique({ where: { id } });
+    console.log('Found milestone:', existing ? { id: existing.id, userId: existing.userId, name: existing.name } : 'NOT FOUND');
 
-    if (!existing || existing.userId !== req.userId) {
+    if (!existing) {
+      console.log('Milestone not found in database');
+      return res.status(404).json({ error: 'Milestone not found' });
+    }
+    
+    if (existing.userId !== req.userId) {
+      console.log('User mismatch - milestone userId:', existing.userId, 'request userId:', req.userId);
       return res.status(404).json({ error: 'Milestone not found' });
     }
 

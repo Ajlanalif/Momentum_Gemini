@@ -147,6 +147,28 @@ export const authAPI = {
   getProfile: async () => {
     return apiRequest<{ user: any }>('/auth/profile');
   },
+
+  updateProfile: async (data: {
+    firstName?: string;
+    lastName?: string;
+    educationLevel?: string;
+    institution?: string;
+    class?: string;
+    group?: string;
+    year?: number | null;
+    major?: string;
+    board?: string;
+    expectedGraduation?: string | null;
+    unstructuredContext?: string;
+    currentPassword?: string;
+    newPassword?: string;
+    resetAcademics?: boolean;
+  }) => {
+    return apiRequest<{ user: any; message: string }>('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
 };
 
 // Academics API
@@ -880,7 +902,11 @@ export const habitsAPI = {
 
 // Analytics API
 export const analyticsAPI = {
-  getAll: async () => {
+  getAll: async (startDate?: string, endDate?: string) => {
+    const params = new URLSearchParams();
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
+    const queryString = params.toString();
     return apiRequest<{
       monthlyStats: {
         tasksCompleted: number;
@@ -948,7 +974,7 @@ export const analyticsAPI = {
         social: number;
         rest: number;
       };
-    }>('/analytics');
+    }>(`/analytics${queryString ? `?${queryString}` : ''}`);
   },
 };
 

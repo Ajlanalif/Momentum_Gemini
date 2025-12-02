@@ -61,6 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     authAPI.logout();
     setUser(null);
+    // Redirect to auth page
+    window.location.href = '/auth';
   };
 
   const value = {

@@ -19,6 +19,7 @@ import { Finances } from './components/pages/Finances';
 import { Lifestyle } from './components/pages/Lifestyle';
 import { Journal } from './components/pages/Journal';
 import { Analytics } from './components/pages/Analytics';
+import { Profile } from './components/pages/Profile';
 import { LandingPage } from './components/pages/LandingPage';
 import { OnboardingPage } from './components/pages/OnboardingPage';
 import AuthPage from './components/pages/AuthPage';
@@ -128,6 +129,8 @@ function MainLayout() {
         return <Journal />;
       case 'analytics':
         return <Analytics />;
+      case 'profile':
+        return <Profile />;
       default:
         return <Dashboard onNavigate={setActiveSection} />;
     }

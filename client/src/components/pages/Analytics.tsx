@@ -1,9 +1,17 @@
 import { useState, useEffect } from 'react';
-import { TrendingUp, TrendingDown, Calendar, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
+import { TrendingUp, TrendingDown, Calendar, Sparkles, ChevronLeft, ChevronRight, Download, ChevronDown } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { analyticsAPI } from '../../lib/api';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
+
+type DateRange = '7days' | '30days' | '90days' | 'thisMonth' | 'lastMonth' | 'thisYear';
 
 export function Analytics() {
   const [loading, setLoading] = useState(true);
@@ -11,12 +19,180 @@ export function Analytics() {
   const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [dateRange, setDateRange] = useState<DateRange>('30days');
+  const [exporting, setExporting] = useState(false);
+
+  const dateRangeLabels: Record<DateRange, string> = {
+    '7days': 'Last 7 Days',
+    '30days': 'Last 30 Days',
+    '90days': 'Last 90 Days',
+    'thisMonth': 'This Month',
+    'lastMonth': 'Last Month',
+    'thisYear': 'This Year',
+  };
+
+  const getDateRangeValues = (range: DateRange): { startDate: Date; endDate: Date } => {
+    const now = new Date();
+    const endDate = new Date(now);
+    let startDate = new Date(now);
+
+    switch (range) {
+      case '7days':
+        startDate.setDate(now.getDate() - 7);
+        break;
+      case '30days':
+        startDate.setDate(now.getDate() - 30);
+        break;
+      case '90days':
+        startDate.setDate(now.getDate() - 90);
+        break;
+      case 'thisMonth':
+        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+        break;
+      case 'lastMonth':
+        startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        endDate.setDate(0); // Last day of previous month
+        break;
+      case 'thisYear':
+        startDate = new Date(now.getFullYear(), 0, 1);
+        break;
+    }
+
+    return { startDate, endDate };
+  };
+
+  const handleExportReport = async () => {
+    if (!analyticsData) return;
+    
+    setExporting(true);
+    try {
+      const { startDate, endDate } = getDateRangeValues(dateRange);
+      const { monthlyStats, subjectPerformance, skills, expenseCategories, totalIncome, totalExpenses } = analyticsData;
+      
+      // Generate report content
+      const reportLines = [
+        '═══════════════════════════════════════════════════════════════',
+        '                    MOMENTUM ANALYTICS REPORT                   ',
+        '═══════════════════════════════════════════════════════════════',
+        '',
+        `Report Period: ${dateRangeLabels[dateRange]}`,
+        `Date Range: ${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()}`,
+        `Generated: ${new Date().toLocaleString()}`,
+        '',
+        '───────────────────────────────────────────────────────────────',
+        '                      MONTHLY SUMMARY                          ',
+        '───────────────────────────────────────────────────────────────',
+        '',
+        `Tasks Completed:    ${monthlyStats?.tasksCompleted || 0}`,
+        `Study Hours:        ${monthlyStats?.studyHours || 0}h`,
+        `Savings Rate:       ${monthlyStats?.savingsRate || 0}%`,
+        `Wellness Score:     ${monthlyStats?.wellnessScore || 0}/100`,
+        `Skill Progress:     ${monthlyStats?.skillProgress || 0}%`,
+        '',
+      ];
+
+      // Add academic performance if available
+      if (subjectPerformance && subjectPerformance.length > 0) {
+        reportLines.push(
+          '───────────────────────────────────────────────────────────────',
+          '                   ACADEMIC PERFORMANCE                        ',
+          '───────────────────────────────────────────────────────────────',
+          ''
+        );
+        subjectPerformance.forEach((subject: any) => {
+          reportLines.push(
+            `${subject.name} (${subject.code})`,
+            `  Grade: ${subject.grade || 'N/A'}  |  Score: ${subject.score || 0}%  |  Trend: ${subject.trend || 'neutral'}`,
+            `  Assignments: ${subject.assignments || 0}  |  Progress: ${subject.progress || 0}%`,
+            ''
+          );
+        });
+      }
+
+      // Add skills progress if available
+      if (skills && skills.length > 0) {
+        reportLines.push(
+          '───────────────────────────────────────────────────────────────',
+          '                     SKILLS PROGRESS                           ',
+          '───────────────────────────────────────────────────────────────',
+          ''
+        );
+        skills.forEach((skill: any) => {
+          const completedMilestones = skill.milestones?.filter((m: any) => m.completed).length || 0;
+          const totalMilestones = skill.milestones?.length || 0;
+          reportLines.push(
+            `${skill.name} (${skill.category})`,
+            `  Progress: ${skill.progress || 0}%  |  Milestones: ${completedMilestones}/${totalMilestones}`,
+            `  Time Spent: ${skill.timeSpent || '0h'}  |  Resources: ${skill.resources || 0}`,
+            ''
+          );
+        });
+      }
+
+      // Add financial summary if available
+      if (totalIncome !== undefined || totalExpenses !== undefined || (expenseCategories && expenseCategories.length > 0)) {
+        reportLines.push(
+          '───────────────────────────────────────────────────────────────',
+          '                    FINANCIAL SUMMARY                          ',
+          '───────────────────────────────────────────────────────────────',
+          ''
+        );
+        
+        if (totalIncome !== undefined) {
+          reportLines.push(`Total Income:     ৳${totalIncome.toFixed(2)}`);
+        }
+        if (totalExpenses !== undefined) {
+          reportLines.push(`Total Expenses:   ৳${totalExpenses.toFixed(2)}`);
+        }
+        if (totalIncome !== undefined && totalExpenses !== undefined) {
+          const savings = totalIncome - totalExpenses;
+          reportLines.push(`Net Savings:      ৳${savings.toFixed(2)}`);
+        }
+        reportLines.push('');
+
+        if (expenseCategories && expenseCategories.length > 0) {
+          reportLines.push('Expense Breakdown:');
+          expenseCategories.forEach((cat: any) => {
+            reportLines.push(`  ${cat.category}: ৳${cat.amount.toFixed(2)} (${cat.percentage}%)`);
+          });
+          reportLines.push('');
+        }
+      }
+
+      reportLines.push(
+        '═══════════════════════════════════════════════════════════════',
+        '                      END OF REPORT                             ',
+        '═══════════════════════════════════════════════════════════════'
+      );
+
+      // Create and download the file
+      const reportContent = reportLines.join('\n');
+      const blob = new Blob([reportContent], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `momentum-analytics-report-${startDate.toISOString().split('T')[0]}-to-${endDate.toISOString().split('T')[0]}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error exporting report:', err);
+      alert('Failed to export report');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     const fetchAnalytics = async () => {
       try {
         setLoading(true);
-        const data = await analyticsAPI.getAll();
+        const { startDate, endDate } = getDateRangeValues(dateRange);
+        const data = await analyticsAPI.getAll(
+          startDate.toISOString().split('T')[0],
+          endDate.toISOString().split('T')[0]
+        );
         setAnalyticsData(data);
         setError(null);
       } catch (err: any) {
@@ -28,7 +204,7 @@ export function Analytics() {
     };
 
     fetchAnalytics();
-  }, []);
+  }, [dateRange]);
 
   if (loading) {
     return (
@@ -147,11 +323,43 @@ export function Analytics() {
           <p className="text-muted-foreground text-base">Your comprehensive performance overview</p>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline" className="gap-2 hover:bg-primary/5 hover:border-primary/50 transition-all">
-            <Calendar className="w-4 h-4" />
-            Last 30 Days
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="gap-2 hover:bg-primary/5 hover:border-primary/50 transition-all">
+                <Calendar className="w-4 h-4" />
+                {dateRangeLabels[dateRange]}
+                <ChevronDown className="w-4 h-4 ml-1" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setDateRange('7days')}>
+                Last 7 Days
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDateRange('30days')}>
+                Last 30 Days
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDateRange('90days')}>
+                Last 90 Days
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDateRange('thisMonth')}>
+                This Month
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDateRange('lastMonth')}>
+                Last Month
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDateRange('thisYear')}>
+                This Year
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button 
+            onClick={handleExportReport} 
+            disabled={exporting}
+            className="hover:bg-primary/90 transition-all gap-2"
+          >
+            <Download className="w-4 h-4" />
+            {exporting ? 'Exporting...' : 'Export Report'}
           </Button>
-          <Button className="hover:bg-primary/90 transition-all">Export Report</Button>
         </div>
       </div>
 
@@ -575,20 +783,20 @@ export function Analytics() {
             <div className="p-2 bg-muted rounded-lg">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-muted-foreground text-xs">Total Income</span>
-                <span className="text-foreground font-bold text-sm">${totalIncome || 0}</span>
+                <span className="text-foreground font-bold text-sm">৳{totalIncome || 0}</span>
               </div>
             </div>
             <div className="p-2 bg-muted rounded-lg">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-muted-foreground text-xs">Total Expenses</span>
-                <span className="text-foreground font-bold text-sm">${totalExpenses || 0}</span>
+                <span className="text-foreground font-bold text-sm">৳{totalExpenses || 0}</span>
               </div>
             </div>
             <div className="p-2 bg-muted rounded-lg">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-muted-foreground text-xs">Net Balance</span>
                 <span className={`font-bold text-sm ${(totalIncome || 0) - (totalExpenses || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                  ${((totalIncome || 0) - (totalExpenses || 0)).toFixed(2)}
+                  ৳{((totalIncome || 0) - (totalExpenses || 0)).toFixed(2)}
                 </span>
               </div>
             </div>
@@ -613,7 +821,7 @@ export function Analytics() {
             <div className="mt-2 p-2 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg">
               <p className="text-blue-700 dark:text-blue-300 text-xs font-semibold mb-0.5">💡 Top Category</p>
               <p className="text-muted-foreground text-xs">
-                {expenseCategories[0]?.category}: ${expenseCategories[0]?.amount} ({expenseCategories[0]?.percentage}%)
+                {expenseCategories[0]?.category}: ৳{expenseCategories[0]?.amount} ({expenseCategories[0]?.percentage}%)
               </p>
             </div>
           )}
@@ -700,7 +908,7 @@ export function Analytics() {
                 <div key={index}>
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="text-muted-foreground">{expense.category}</span>
-                    <span className="text-foreground font-medium">${expense.amount} ({expense.percentage}%)</span>
+                    <span className="text-foreground font-medium">৳{expense.amount} ({expense.percentage}%)</span>
                   </div>
                   <div className="w-full bg-muted rounded-full h-2">
                     <div 

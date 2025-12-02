@@ -12,20 +12,32 @@ router.get('/', async (req: AuthRequest, res) => {
   try {
     const userId = req.userId!;
     const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
     
-    // Get start and end of current month
-    const monthStart = new Date(currentYear, currentMonth, 1);
-    const monthEnd = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59);
+    // Parse date range from query parameters
+    const { startDate: startDateParam, endDate: endDateParam } = req.query;
+    
+    let rangeStart: Date;
+    let rangeEnd: Date;
+    
+    if (startDateParam && endDateParam) {
+      rangeStart = new Date(startDateParam as string);
+      rangeEnd = new Date(endDateParam as string);
+      rangeEnd.setHours(23, 59, 59, 999);
+    } else {
+      // Default to current month
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+      rangeStart = new Date(currentYear, currentMonth, 1);
+      rangeEnd = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59);
+    }
 
-    // Get tasks for current month
+    // Get tasks for the date range
     const tasks = await prisma.task.findMany({
       where: {
         userId,
         createdAt: {
-          gte: monthStart,
-          lte: monthEnd
+          gte: rangeStart,
+          lte: rangeEnd
         }
       }
     });
@@ -76,13 +88,13 @@ router.get('/', async (req: AuthRequest, res) => {
       ? Math.round(skills.reduce((sum, s) => sum + (s.progress || 0), 0) / skills.length)
       : 0;
 
-    // Get finances for current month (for monthly stats) and all time (for expense insights)
+    // Get finances for the date range and all time (for expense insights)
     const finances = await prisma.finance.findMany({
       where: {
         userId,
         date: {
-          gte: monthStart,
-          lte: monthEnd
+          gte: rangeStart,
+          lte: rangeEnd
         }
       }
     });
@@ -133,8 +145,8 @@ router.get('/', async (req: AuthRequest, res) => {
       where: {
         userId,
         date: {
-          gte: monthStart,
-          lte: monthEnd
+          gte: rangeStart,
+          lte: rangeEnd
         }
       }
     });
@@ -237,8 +249,8 @@ router.get('/', async (req: AuthRequest, res) => {
       where: {
         userId,
         date: {
-          gte: monthStart,
-          lte: monthEnd
+          gte: rangeStart,
+          lte: rangeEnd
         }
       }
     });
@@ -248,8 +260,9 @@ router.get('/', async (req: AuthRequest, res) => {
     // Rest: Calculate from sleep hours (average sleep per day * days with records)
     const totalSleepHours = lifestyleRecords.reduce((sum, l) => sum + (l.sleepHours || 0), 0);
     const avgSleepPerDay = lifestyleRecords.length > 0 ? totalSleepHours / lifestyleRecords.length : 0;
-    const daysInMonth = monthEnd.getDate();
-    const estimatedRestHours = avgSleepPerDay * daysInMonth;
+    // Calculate days in the selected range
+    const daysInRange = Math.ceil((rangeEnd.getTime() - rangeStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    const estimatedRestHours = avgSleepPerDay * daysInRange;
 
     // Calculate total hours and percentages
     const totalHours = studyHours + totalSkillHours + exerciseHours + totalSocialHours + estimatedRestHours;
