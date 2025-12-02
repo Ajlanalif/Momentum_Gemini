@@ -20,6 +20,18 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd "$SCRIPT_DIR"
 
+# Step 0: Run clean.sh first to ensure a fresh start
+echo -e "${BLUE}🧹 Step 0: Running Cleanup Script${NC}"
+echo "Cleaning up any existing containers, volumes, and generated files..."
+if [ -f "$SCRIPT_DIR/clean.sh" ]; then
+    bash "$SCRIPT_DIR/clean.sh" --auto
+    echo -e "${GREEN}✓ Cleanup completed${NC}"
+    echo ""
+else
+    echo -e "${YELLOW}⚠ clean.sh not found, skipping cleanup${NC}"
+    echo ""
+fi
+
 # Load .env file if it exists
 if [ -f "$SCRIPT_DIR/.env" ]; then
     echo "Loading environment variables from .env file..."
@@ -179,7 +191,7 @@ echo "Running Prisma seed to populate sample users..."
 # Ensure backend container is running
 if ! docker ps --format "{{.Names}}" | grep -q "^backend$"; then
     echo "Starting backend container..."
-    docker start backend
+    docker compose up -d backend
     sleep 5
 fi
 
@@ -192,6 +204,27 @@ for i in {1..30}; do
     fi
     if [ $i -eq 30 ]; then
         echo -e "${YELLOW}⚠ Backend took longer than expected to be ready${NC}"
+    else
+        sleep 1
+    fi
+done
+
+# Ensure backend container is running before seeding
+if ! docker ps --format "{{.Names}}" | grep -q "^backend$"; then
+    echo "Starting backend container for seeding..."
+    docker compose up -d backend
+    sleep 5
+fi
+
+# Wait for backend to be ready (check if it's actually running and responsive)
+echo "Waiting for backend container to be ready..."
+for i in {1..30}; do
+    if docker exec backend sh -c "test -d /app/node_modules && test -f /app/node_modules/.bin/ts-node" 2>/dev/null; then
+        echo -e "${GREEN}✓ Backend container is ready${NC}"
+        break
+    fi
+    if [ $i -eq 30 ]; then
+        echo -e "${YELLOW}⚠ Backend container took longer than expected to be ready${NC}"
     else
         sleep 1
     fi
@@ -216,48 +249,129 @@ else
 fi
 
 echo ""
-echo -e "${BLUE}📋 Step 8: Verifying Services${NC}"
-echo "Checking service health..."
+echo -e "${BLUE}📋 Step 8: Waiting for All Services to Be Ready${NC}"
+echo "This may take a few minutes, especially for the AI service which needs to install Python packages..."
+echo ""
 
-# Check backend
-if curl -sS "$BASE_HOST:5000/api/health" > /dev/null 2>&1; then
-    echo -e "${GREEN}✓ Backend is running on $BASE_HOST:5000${NC}"
+# Function to wait for a service with timeout
+wait_for_service() {
+    local service_name=$1
+    local check_command=$2
+    local max_attempts=$3
+    local attempt=1
+    
+    echo -n "Waiting for $service_name to be ready"
+    while [ $attempt -le $max_attempts ]; do
+        if eval "$check_command" > /dev/null 2>&1; then
+            echo ""
+            echo -e "${GREEN}✓ $service_name is ready${NC}"
+            return 0
+        fi
+        echo -n "."
+        sleep 2
+        attempt=$((attempt + 1))
+    done
+    echo ""
+    echo -e "${RED}✗ $service_name failed to start after $((max_attempts * 2)) seconds${NC}"
+    return 1
+}
+
+# Wait for database (usually fast, 30 seconds max)
+echo "Checking database..."
+if wait_for_service "Database" "docker exec db pg_isready -U momentum" 15; then
+    DB_READY=true
 else
-    echo -e "${YELLOW}⚠ Backend health check failed (may still be starting)${NC}"
+    DB_READY=false
 fi
 
-# Check client
-if curl -sS "$BASE_HOST:3000" > /dev/null 2>&1; then
-    echo -e "${GREEN}✓ Client is running on $BASE_HOST:3000${NC}"
+# Wait for backend (usually fast, 60 seconds max)
+echo "Checking backend..."
+if wait_for_service "Backend" "curl -sS $BASE_HOST:5000/api/health" 30; then
+    BACKEND_READY=true
 else
-    echo -e "${YELLOW}⚠ Client health check failed (may still be starting)${NC}"
+    BACKEND_READY=false
 fi
 
-# Check momentum-ai
-if curl -sS "$BASE_HOST:8001/health" > /dev/null 2>&1; then
-    echo -e "${GREEN}✓ Momentum AI is running on $BASE_HOST:8001${NC}"
+# Wait for client (usually fast, 60 seconds max)
+echo "Checking client..."
+if wait_for_service "Client" "curl -sS $BASE_HOST:3000" 30; then
+    CLIENT_READY=true
 else
-    echo -e "${YELLOW}⚠ Momentum AI health check failed (may still be starting)${NC}"
+    CLIENT_READY=false
 fi
 
-# Check database
-if docker exec db pg_isready -U momentum > /dev/null 2>&1; then
+# Wait for momentum-ai (can take 5-10 minutes for first install, 300 seconds = 5 minutes max wait)
+echo "Checking Momentum AI service..."
+echo -e "${YELLOW}  Note: AI service may take 5-10 minutes on first run to install Python packages${NC}"
+if wait_for_service "Momentum AI" "curl -sS $BASE_HOST:8001/health" 150; then
+    AI_READY=true
+else
+    AI_READY=false
+    echo -e "${YELLOW}⚠ AI service is still installing. You can check progress with: docker compose logs -f momentum-ai${NC}"
+fi
+
+echo ""
+echo -e "${BLUE}📊 Service Status Summary${NC}"
+
+# Display status for each service
+if [ "$DB_READY" = true ]; then
     echo -e "${GREEN}✓ Database is running on $BASE_HOST:5432${NC}"
 else
-    echo -e "${YELLOW}⚠ Database health check failed${NC}"
+    echo -e "${RED}✗ Database is not ready${NC}"
+fi
+
+if [ "$BACKEND_READY" = true ]; then
+    echo -e "${GREEN}✓ Backend is running on $BASE_HOST:5000${NC}"
+else
+    echo -e "${RED}✗ Backend is not ready${NC}"
+fi
+
+if [ "$CLIENT_READY" = true ]; then
+    echo -e "${GREEN}✓ Client is running on $BASE_HOST:3000${NC}"
+else
+    echo -e "${RED}✗ Client is not ready${NC}"
+fi
+
+if [ "$AI_READY" = true ]; then
+    echo -e "${GREEN}✓ Momentum AI is running on $BASE_HOST:8001${NC}"
+else
+    echo -e "${YELLOW}⚠ Momentum AI is still installing or not ready${NC}"
+    echo -e "${YELLOW}   Check progress: docker compose logs -f momentum-ai${NC}"
 fi
 
 echo ""
-echo -e "${GREEN}🎉 Setup Complete!${NC}"
+
+# Only show completion if all critical services are ready
+if [ "$DB_READY" = true ] && [ "$BACKEND_READY" = true ] && [ "$CLIENT_READY" = true ]; then
+    if [ "$AI_READY" = true ]; then
+        echo -e "${GREEN}🎉 Setup Complete! All services are running.${NC}"
+    else
+        echo -e "${YELLOW}🎉 Setup Mostly Complete!${NC}"
+        echo -e "${YELLOW}   Most services are ready, but AI service is still installing.${NC}"
+        echo -e "${YELLOW}   You can use the app now, but AI features will be available once installation completes.${NC}"
+    fi
+else
+    echo -e "${RED}⚠ Setup incomplete. Some critical services failed to start.${NC}"
+    echo -e "${YELLOW}   Please check the logs: docker compose logs${NC}"
+    exit 1
+fi
+
 echo ""
-echo "Services are starting up. You can access:"
+echo "Services are ready. You can access:"
 echo "  • Frontend:    $BASE_HOST:3000"
 echo "  • Backend API: $BASE_HOST:5000/api"
-echo "  • AI Service:  $BASE_HOST:8001"
+if [ "$AI_READY" = true ]; then
+    echo "  • AI Service:  $BASE_HOST:8001"
+else
+    echo "  • AI Service:  $BASE_HOST:8001 (still installing...)"
+fi
 echo "  • Prisma Studio: $BASE_HOST:5555"
 echo ""
 echo "To view logs:"
 echo "  docker compose logs -f"
+echo ""
+echo "To view AI service installation progress:"
+echo "  docker compose logs -f momentum-ai"
 echo ""
 echo "To stop all services:"
 echo "  docker compose down"
@@ -265,3 +379,4 @@ echo ""
 echo "To restart services:"
 echo "  docker compose restart"
 echo ""
+

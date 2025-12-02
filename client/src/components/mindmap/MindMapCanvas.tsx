@@ -155,6 +155,7 @@ export function MindMapCanvas({
       <ReactFlow
         nodes={nodes}
         edges={edges}
+        deleteKeyCode={editable ? ['Backspace', 'Delete'] : null}
         onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
         onConnect={onConnect}
@@ -195,7 +196,7 @@ export function MindMapCanvas({
           maskColor="hsl(var(--muted) / 0.3)"
         />
         <Panel position="top-right" className="text-xs text-muted-foreground bg-card/80 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-border">
-          {editable ? 'Edit Mode' : 'View Only'}
+          {editable ? 'Edit Mode · Tip: select an edge and press Delete/Backspace to remove it' : 'View Only'}
         </Panel>
       </ReactFlow>
     </div>

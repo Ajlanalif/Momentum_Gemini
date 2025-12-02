@@ -21,6 +21,8 @@ import habitRoutes from './routes/habit.routes';
 import learningRoutes from './routes/learning.routes';
 import notificationRoutes from './routes/notification.routes';
 import mindmapRoutes from './routes/mindmap.routes';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerDocument } from './swagger';
 import { startDailySummaryScheduler } from './services/scheduler.service';
 import { runMigrations } from './migrate';
 
@@ -114,6 +116,9 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false, // Allow embedding if needed
 }));
 
+// Base host for frontend, configurable via .env (BASE_HOST)
+const baseHost = process.env.BASE_HOST || 'http://localhost:3000';
+
 // CORS configuration - normalize URL by removing trailing slashes
 // Base host for frontend, configurable via .env (BASE_HOST)
 const baseHost = process.env.BASE_HOST || 'http://localhost:5173';
@@ -132,6 +137,9 @@ app.use(cors({
 // Body size limits to prevent DoS attacks
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Swagger API docs (mounted before rate limiting so docs remain responsive)
+app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 // Apply rate limiting to all API routes
 app.use('/api', apiLimiter);

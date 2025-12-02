@@ -134,7 +134,43 @@ export function MindMaps() {
         mindMapAPI.getMindMaps()
       ]);
       setFolders(fetchedFolders);
-      setMindMaps(fetchedMindMaps);
+      
+      // Parse nodes and edges if they're JSON strings
+      const parsedMindMaps = fetchedMindMaps.map((mindMap: any) => {
+        let nodes = mindMap.nodes || [];
+        let edges = mindMap.edges || [];
+        
+        // Parse if they're strings
+        if (typeof nodes === 'string') {
+          try {
+            nodes = JSON.parse(nodes);
+          } catch (e) {
+            console.error('Error parsing nodes:', e);
+            nodes = [];
+          }
+        }
+        
+        if (typeof edges === 'string') {
+          try {
+            edges = JSON.parse(edges);
+          } catch (e) {
+            console.error('Error parsing edges:', e);
+            edges = [];
+          }
+        }
+        
+        // Ensure they're arrays
+        if (!Array.isArray(nodes)) nodes = [];
+        if (!Array.isArray(edges)) edges = [];
+        
+        return {
+          ...mindMap,
+          nodes,
+          edges,
+        };
+      });
+      
+      setMindMaps(parsedMindMaps);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('Failed to load mind maps');
@@ -980,17 +1016,17 @@ export function MindMaps() {
               Update node details and dates
             </DialogDescription>
           </DialogHeader>
-          {editingNode && (
+          {editingNode && editingNode.data && (
             <div className="space-y-4">
               <div>
                 <Label htmlFor="edit-label">Label</Label>
                 <Input
                   id="edit-label"
-                  value={editingNode.data.label || ''}
+                  value={editingNode.data?.label || ''}
                   onChange={(e) =>
                     setEditingNode({
                       ...editingNode,
-                      data: { ...editingNode.data, label: e.target.value },
+                      data: { ...(editingNode.data || {}), label: e.target.value },
                     })
                   }
                 />
@@ -1002,11 +1038,11 @@ export function MindMaps() {
                   <Label htmlFor="edit-description">Description (Optional)</Label>
                   <Textarea
                     id="edit-description"
-                    value={editingNode.data.description || ''}
+                    value={editingNode.data?.description || ''}
                     onChange={(e) =>
                       setEditingNode({
                         ...editingNode,
-                        data: { ...editingNode.data, description: e.target.value },
+                        data: { ...(editingNode.data || {}), description: e.target.value },
                       })
                     }
                     rows={2}
@@ -1021,11 +1057,11 @@ export function MindMaps() {
                     <Label htmlFor="edit-course-code">Course Code</Label>
                     <Input
                       id="edit-course-code"
-                      value={editingNode.data.courseCode || ''}
+                      value={editingNode.data?.courseCode || ''}
                       onChange={(e) =>
                         setEditingNode({
                           ...editingNode,
-                          data: { ...editingNode.data, courseCode: e.target.value },
+                          data: { ...(editingNode.data || {}), courseCode: e.target.value },
                         })
                       }
                     />
@@ -1037,11 +1073,11 @@ export function MindMaps() {
                         id="edit-credits"
                         type="number"
                         min="0"
-                        value={editingNode.data.credits || ''}
+                        value={editingNode.data?.credits || ''}
                         onChange={(e) =>
                           setEditingNode({
                             ...editingNode,
-                            data: { ...editingNode.data, credits: parseInt(e.target.value) || 0 },
+                            data: { ...(editingNode.data || {}), credits: parseInt(e.target.value) || 0 },
                           })
                         }
                       />
@@ -1053,11 +1089,11 @@ export function MindMaps() {
                         type="number"
                         min="0"
                         max="100"
-                        value={editingNode.data.progress || ''}
+                        value={editingNode.data?.progress || ''}
                         onChange={(e) =>
                           setEditingNode({
                             ...editingNode,
-                            data: { ...editingNode.data, progress: parseInt(e.target.value) || 0 },
+                            data: { ...(editingNode.data || {}), progress: parseInt(e.target.value) || 0 },
                           })
                         }
                       />
@@ -1073,11 +1109,11 @@ export function MindMaps() {
                     <Label htmlFor="edit-category">Category</Label>
                     <Input
                       id="edit-category"
-                      value={editingNode.data.category || ''}
+                      value={editingNode.data?.category || ''}
                       onChange={(e) =>
                         setEditingNode({
                           ...editingNode,
-                          data: { ...editingNode.data, category: e.target.value },
+                          data: { ...(editingNode.data || {}), category: e.target.value },
                         })
                       }
                     />
@@ -1086,11 +1122,11 @@ export function MindMaps() {
                     <div>
                       <Label htmlFor="edit-level">Level</Label>
                       <Select
-                        value={editingNode.data.level || 'beginner'}
+                        value={editingNode.data?.level || 'beginner'}
                         onValueChange={(value: string) =>
                           setEditingNode({
                             ...editingNode,
-                            data: { ...editingNode.data, level: value },
+                            data: { ...(editingNode.data || {}), level: value },
                           })
                         }
                       >
@@ -1112,11 +1148,11 @@ export function MindMaps() {
                         type="number"
                         min="0"
                         max="100"
-                        value={editingNode.data.progress || ''}
+                        value={editingNode.data?.progress || ''}
                         onChange={(e) =>
                           setEditingNode({
                             ...editingNode,
-                            data: { ...editingNode.data, progress: parseInt(e.target.value) || 0 },
+                            data: { ...(editingNode.data || {}), progress: parseInt(e.target.value) || 0 },
                           })
                         }
                       />
@@ -1131,11 +1167,11 @@ export function MindMaps() {
                   <div>
                     <Label htmlFor="edit-status">Status</Label>
                     <Select
-                      value={editingNode.data.status || 'pending'}
+                      value={editingNode.data?.status || 'pending'}
                       onValueChange={(value: string) =>
                         setEditingNode({
                           ...editingNode,
-                          data: { ...editingNode.data, status: value },
+                          data: { ...(editingNode.data || {}), status: value },
                         })
                       }
                     >
@@ -1155,11 +1191,11 @@ export function MindMaps() {
                       id="edit-hours"
                       type="number"
                       min="0"
-                      value={editingNode.data.estimatedHours || ''}
+                      value={editingNode.data?.estimatedHours || ''}
                       onChange={(e) =>
                         setEditingNode({
                           ...editingNode,
-                          data: { ...editingNode.data, estimatedHours: parseInt(e.target.value) || 0 },
+                          data: { ...(editingNode.data || {}), estimatedHours: parseInt(e.target.value) || 0 },
                         })
                       }
                     />
@@ -1174,11 +1210,11 @@ export function MindMaps() {
                   <Input
                     id="edit-start-date"
                     type="date"
-                    value={editingNode.data.startDate || ''}
+                    value={editingNode.data?.startDate || ''}
                     onChange={(e) =>
                       setEditingNode({
                         ...editingNode,
-                        data: { ...editingNode.data, startDate: e.target.value },
+                        data: { ...(editingNode.data || {}), startDate: e.target.value },
                       })
                     }
                   />
@@ -1188,11 +1224,11 @@ export function MindMaps() {
                   <Input
                     id="edit-due-date"
                     type="date"
-                    value={editingNode.data.dueDate || ''}
+                    value={editingNode.data?.dueDate || ''}
                     onChange={(e) =>
                       setEditingNode({
                         ...editingNode,
-                        data: { ...editingNode.data, dueDate: e.target.value },
+                        data: { ...(editingNode.data || {}), dueDate: e.target.value },
                       })
                     }
                   />

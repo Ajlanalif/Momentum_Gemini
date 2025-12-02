@@ -69,6 +69,19 @@ Since the user is learning LangChain and ChromaDB, always:
 
 See `momentum-ai/AI_IMPLEMENTATION_GUIDE.md` for detailed examples and patterns.
 
+## 🧪 Test Credentials
+
+**ALWAYS use these test credentials for development and testing:**
+- **Email**: `test@example.com`
+- **Password**: `test123`
+
+Use these credentials when:
+- Testing authentication endpoints
+- Creating test users
+- Running integration tests
+- Demonstrating features
+- Debugging authentication issues
+
 ## Terminal & OS Rules
 
 - Before running any command, explicitly check and set the working directory.

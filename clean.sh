@@ -20,23 +20,34 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd "$SCRIPT_DIR"
 
-# Confirmation prompt
-echo -e "${YELLOW}⚠️  WARNING: This will remove all containers, volumes, and generated files!${NC}"
-echo -e "${YELLOW}This includes:${NC}"
-echo "  • All Docker containers"
-echo "  • All Docker volumes (database data will be lost!)"
-echo "  • All Docker networks"
-echo "  • Backend build files (dist/)"
-echo "  • Client build files (dist/)"
-echo "  • Backend node_modules"
-echo "  • Client node_modules"
-echo "  • Prisma generated files"
-echo ""
-read -p "Are you sure you want to continue? (yes/no): " confirm
+# Check if running in auto mode (called from setup.sh)
+AUTO_MODE=false
+if [ "$1" == "--auto" ] || [ "$1" == "-y" ] || [ "$1" == "--yes" ]; then
+    AUTO_MODE=true
+fi
 
-if [ "$confirm" != "yes" ]; then
-    echo -e "${BLUE}Cleanup cancelled.${NC}"
-    exit 0
+# Confirmation prompt (skip if in auto mode)
+if [ "$AUTO_MODE" = false ]; then
+    echo -e "${YELLOW}⚠️  WARNING: This will remove all containers, volumes, and generated files!${NC}"
+    echo -e "${YELLOW}This includes:${NC}"
+    echo "  • All Docker containers"
+    echo "  • All Docker volumes (database data will be lost!)"
+    echo "  • All Docker networks"
+    echo "  • Backend build files (dist/)"
+    echo "  • Client build files (dist/)"
+    echo "  • Backend node_modules"
+    echo "  • Client node_modules"
+    echo "  • Prisma generated files"
+    echo ""
+    read -p "Are you sure you want to continue? (yes/no): " confirm
+
+    if [ "$confirm" != "yes" ]; then
+        echo -e "${BLUE}Cleanup cancelled.${NC}"
+        exit 0
+    fi
+else
+    echo -e "${BLUE}Running in auto mode (called from setup.sh)${NC}"
+    echo ""
 fi
 
 echo ""

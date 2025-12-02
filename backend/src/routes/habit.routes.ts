@@ -18,8 +18,21 @@ router.get('/', async (req: AuthRequest, res) => {
     // Calculate completed field based on today's date in completionHistory
     const today = new Date().toISOString().split('T')[0];
     const habitsWithTodayStatus = habits.map(habit => {
-      const history = (habit.completionHistory as any) || [];
-      const todayEntry = history.find((entry: any) => entry.date === today);
+      // Parse completionHistory if it's a string
+      let history: any[] = [];
+      if (habit.completionHistory) {
+        if (typeof habit.completionHistory === 'string') {
+          try {
+            const parsed = JSON.parse(habit.completionHistory);
+            history = Array.isArray(parsed) ? parsed : [];
+          } catch (e) {
+            history = [];
+          }
+        } else {
+          history = Array.isArray(habit.completionHistory) ? habit.completionHistory : [];
+        }
+      }
+      const todayEntry = Array.isArray(history) ? history.find((entry: any) => entry.date === today) : undefined;
       const completedToday = todayEntry ? todayEntry.completed : false;
       
       return {
@@ -48,8 +61,21 @@ router.get('/:id', async (req: AuthRequest, res) => {
     
     // Calculate completed field based on today's date in completionHistory
     const today = new Date().toISOString().split('T')[0];
-    const history = (habit.completionHistory as any) || [];
-    const todayEntry = history.find((entry: any) => entry.date === today);
+    // Parse completionHistory if it's a string
+    let history: any[] = [];
+    if (habit.completionHistory) {
+      if (typeof habit.completionHistory === 'string') {
+        try {
+          const parsed = JSON.parse(habit.completionHistory);
+          history = Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          history = [];
+        }
+      } else {
+        history = Array.isArray(habit.completionHistory) ? habit.completionHistory : [];
+      }
+    }
+    const todayEntry = Array.isArray(history) ? history.find((entry: any) => entry.date === today) : undefined;
     const completedToday = todayEntry ? todayEntry.completed : false;
     
     res.json({
@@ -127,10 +153,23 @@ router.patch('/:id/toggle', async (req: AuthRequest, res) => {
     
     const newCompleted = !habit.completed;
     const today = new Date().toISOString().split('T')[0];
-    const history = (habit.completionHistory as any) || [];
+    // Parse completionHistory if it's a string
+    let history: any[] = [];
+    if (habit.completionHistory) {
+      if (typeof habit.completionHistory === 'string') {
+        try {
+          const parsed = JSON.parse(habit.completionHistory);
+          history = Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          history = [];
+        }
+      } else {
+        history = Array.isArray(habit.completionHistory) ? habit.completionHistory : [];
+      }
+    }
     
     // Update or add today's completion status
-    const existingEntryIndex = history.findIndex((entry: any) => entry.date === today);
+    const existingEntryIndex = Array.isArray(history) ? history.findIndex((entry: any) => entry.date === today) : -1;
     let newHistory;
     if (existingEntryIndex >= 0) {
       newHistory = [...history];
