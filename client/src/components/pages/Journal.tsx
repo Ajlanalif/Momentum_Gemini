@@ -20,6 +20,8 @@ export function Journal() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [moodFilter, setMoodFilter] = useState<string>('all');
+  const [dateFilter, setDateFilter] = useState<string>('all');
   const [newEntry, setNewEntry] = useState({
     title: '',
     content: '',
@@ -152,11 +154,35 @@ export function Journal() {
     return moodOptions.find(m => m.value === mood) || moodOptions[1];
   };
 
-  const filteredEntries = journalEntries.filter(entry => 
-    entry.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    entry.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    entry.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filteredEntries = journalEntries.filter(entry => {
+    // Text search
+    const matchesSearch = 
+      entry.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      entry.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      entry.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    // Mood filter
+    const matchesMood = moodFilter === 'all' || entry.mood === moodFilter;
+    
+    // Date filter
+    const entryDate = new Date(entry.date);
+    const now = new Date();
+    let matchesDate = true;
+    
+    if (dateFilter === 'week') {
+      // Get start of current week (Sunday)
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - now.getDay());
+      startOfWeek.setHours(0, 0, 0, 0);
+      matchesDate = entryDate >= startOfWeek;
+    } else if (dateFilter === 'month') {
+      // Get start of current month
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      matchesDate = entryDate >= startOfMonth;
+    }
+    
+    return matchesSearch && matchesMood && matchesDate;
+  });
 
   // Calculate mood statistics
   const moodStats = moodOptions.map(mood => ({
@@ -316,16 +342,46 @@ export function Journal() {
         ))}
       </div>
 
-      {/* Search */}
+      {/* Search and Filters */}
       <Card className="p-6 border-border bg-card shadow-md hover:shadow-lg transition-shadow">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search entries..."
-            className="pl-9"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+        <div className="flex flex-col md:flex-row gap-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search entries..."
+              className="pl-9"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+          <div className="flex gap-2">
+            <Select value={moodFilter} onValueChange={setMoodFilter}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Filter by mood" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Moods</SelectItem>
+                {moodOptions.map(mood => (
+                  <SelectItem key={mood.value} value={mood.value}>
+                    <span className="flex items-center gap-2">
+                      <span>{mood.emoji}</span>
+                      <span>{mood.label}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={dateFilter} onValueChange={setDateFilter}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Time period" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Time</SelectItem>
+                <SelectItem value="week">This Week</SelectItem>
+                <SelectItem value="month">This Month</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </Card>
 
@@ -334,14 +390,14 @@ export function Journal() {
         {filteredEntries.length === 0 ? (
           <Card className="p-6 border-border bg-card text-center">
             <div className="text-4xl mb-2">📝</div>
-            <h3 className="text-foreground text-lg mb-1">No journal entries yet</h3>
+            <h3 className="text-foreground text-lg mb-1">No journal entries found</h3>
             <p className="text-muted-foreground mb-4">
-              {searchTerm 
-                ? 'No entries match your search. Try different keywords.' 
+              {searchTerm || moodFilter !== 'all' || dateFilter !== 'all'
+                ? 'No entries match your filters. Try adjusting your search or filters.' 
                 : 'Start documenting your journey by creating your first entry!'
               }
             </p>
-            {!searchTerm && (
+            {!searchTerm && moodFilter === 'all' && dateFilter === 'all' && (
               <Button onClick={() => setIsAddDialogOpen(true)}>
                 Create First Entry
               </Button>
