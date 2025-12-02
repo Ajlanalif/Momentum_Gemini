@@ -104,6 +104,19 @@ ps:
 restart:
 	docker compose -f ${DK_COMPOSE_FILE} restart
 
+# Restart individual services
+r-s:
+	docker compose -f ${DK_COMPOSE_FILE} restart backend
+
+r-f:
+	docker compose -f ${DK_COMPOSE_FILE} restart client
+
+r-a:
+	docker compose -f ${DK_COMPOSE_FILE} restart momentum-ai
+
+r-p:
+	docker compose -f ${DK_COMPOSE_FILE} restart pg
+
 # Reboot containers
 reboot: down up
 
@@ -120,14 +133,14 @@ logs.f:
 #-----------------------------------------------------------
 
 # Enter the app container
-bash-server:
+bash-backend:
 	docker compose -f ${DK_COMPOSE_FILE} exec backend /bin/bash
-bash-ai:
+bash-momentum-ai:
 	docker compose -f ${DK_COMPOSE_FILE} exec momentum-ai /bin/bash
 bash-client:
 	docker compose -f ${DK_COMPOSE_FILE} exec client /bin/bash
 bash:
-	docker compose -f ${DK_COMPOSE_FILE} exec app /bin/bash
+	docker compose -f ${DK_COMPOSE_FILE} exec backend /bin/bash
 perm:
 	find /home/"$u"/projects/Momentum -type f -name "*.sh" -exec chmod +x {} \;
 
