@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Handle, Position, NodeProps } from 'reactflow';
-import { GraduationCap } from 'lucide-react';
+import { getTextColor } from './nodeColorUtils';
 
 export interface CourseNodeData {
   label: string;
@@ -13,32 +13,36 @@ export interface CourseNodeData {
 }
 
 export const CourseNode = memo(({ data, selected }: NodeProps<CourseNodeData>) => {
+  // Cacoo-style: Green for courses (fundamentals)
+  const bgColor = '#10b981';
+  const textColor = getTextColor(bgColor);
+
   return (
     <>
-      <Handle type="target" position={Position.Top} className="w-2 h-2 !bg-chart-1" />
-      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-chart-1" />
+      <Handle type="target" position={Position.Top} className="w-2 h-2 !bg-gray-600" />
+      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-gray-600" />
       <div 
-        className={`w-[150px] bg-background border rounded-lg shadow-sm p-2 transition-all ${
-          selected ? 'ring-2 ring-primary shadow-md' : 'hover:shadow-md'
+        className={`min-w-[160px] max-w-[200px] rounded-md shadow-md p-3 transition-all ${
+          selected ? 'ring-2 ring-gray-400 shadow-lg' : 'hover:shadow-lg'
         }`}
+        style={{
+          backgroundColor: bgColor,
+          color: textColor,
+        }}
       >
-        <div className="flex items-center gap-1.5">
-          <GraduationCap className="w-3.5 h-3.5 text-chart-1 flex-shrink-0" />
-          <span className="text-xs font-medium truncate">{data.label}</span>
+        <div className="text-center">
+          <span className="text-sm font-semibold leading-tight block">
+            {data.label}
+          </span>
+          {data.courseCode && (
+            <span className="text-xs mt-1 block opacity-80">
+              {data.courseCode}
+            </span>
+          )}
         </div>
-        {data.courseCode && (
-          <div className="mt-0.5 text-[10px] text-muted-foreground truncate">
-            {data.courseCode}
-          </div>
-        )}
-        {data.progress !== undefined && (
-          <div className="mt-1 h-1 bg-muted rounded-full overflow-hidden">
-            <div className="h-full bg-chart-1" style={{ width: `${data.progress}%` }} />
-          </div>
-        )}
       </div>
-      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-chart-1" />
-      <Handle type="source" position={Position.Bottom} className="w-2 h-2 !bg-chart-1" />
+      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-gray-600" />
+      <Handle type="source" position={Position.Bottom} className="w-2 h-2 !bg-gray-600" />
     </>
   );
 });

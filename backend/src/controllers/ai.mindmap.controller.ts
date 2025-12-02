@@ -19,73 +19,179 @@ export const generateMindMap = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ error: 'Topic is required' });
     }
 
-    // Build AI prompt - comprehensive learning roadmap generator
-    const prompt = `You are an expert learning path designer. Create a detailed, comprehensive mind map roadmap for learning "${topic}".
+    // Fetch user context for personalization
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        educationLevel: true,
+        major: true,
+        year: true,
+        unstructuredContext: true,
+      },
+    });
 
-${description ? `User's Goal: ${description}` : ''}
+    const userSkills = await prisma.skill.findMany({
+      where: { userId },
+      select: {
+        name: true,
+        level: true,
+        category: true,
+      },
+      take: 10,
+    });
+
+    const taskPatterns = await prisma.userTaskPattern.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    });
+
+    // Detect user's desired level from input
+    const inputText = `${description || ''} ${context || ''}`.toLowerCase();
+    let desiredLevel: 'beginner' | 'intermediate' | 'advanced' | 'full' = 'full';
+    let nodeCount = 8; // Default for full roadmap
+
+    if (
+      inputText.includes('beginner') ||
+      inputText.includes('basic') ||
+      inputText.includes('fundamental') ||
+      inputText.includes('starting') ||
+      inputText.includes('new to') ||
+      inputText.includes('just basics') ||
+      inputText.includes('only basics')
+    ) {
+      desiredLevel = 'beginner';
+      nodeCount = 4; // Beginner only: 3-4 foundation + 1 project
+    } else if (
+      inputText.includes('intermediate') &&
+      !inputText.includes('advanced') &&
+      !inputText.includes('expert')
+    ) {
+      desiredLevel = 'intermediate';
+      nodeCount = 6; // Beginner + Intermediate: 2-3 foundation + 3-4 core + 1 project
+    } else if (
+      inputText.includes('advanced') ||
+      inputText.includes('expert') ||
+      inputText.includes('master')
+    ) {
+      desiredLevel = 'advanced';
+      nodeCount = 10; // Full roadmap: 2-3 foundation + 3-4 core + 2-3 advanced + 1-2 projects
+    }
+
+    // Calculate average task completion rate for realistic time estimates
+    const avgCompletionRate = taskPatterns.length > 0
+      ? taskPatterns.reduce((sum, p) => sum + (p.completionRate || 1), 0) / taskPatterns.length
+      : 1;
+
+    // Build personalized AI prompt
+    const userContext = `
+USER CONTEXT:
+${user?.educationLevel ? `- Education Level: ${user.educationLevel}` : ''}
+${user?.major ? `- Major/Field: ${user.major}` : ''}
+${user?.year ? `- Year: ${user.year}` : ''}
+${userSkills.length > 0 ? `- Existing Skills: ${userSkills.map(s => `${s.name} (${s.level})`).join(', ')}` : ''}
+${user?.unstructuredContext ? `- Learning Preferences: ${user.unstructuredContext}` : ''}
+${taskPatterns.length > 0 ? `- Average Task Completion Rate: ${(avgCompletionRate * 100).toFixed(0)}%` : ''}
+`;
+
+    const prompt = `You are an expert learning path designer specializing in creating professional, industry-standard learning roadmaps. Create a DIGESTIBLE and ACTIONABLE mind map roadmap for learning "${topic}".
+
+${userContext}
+
+USER'S REQUEST:
+${description ? `Goal: ${description}` : ''}
 ${context ? `Additional Context: ${context}` : ''}
 Type: ${type}
+Desired Level: ${desiredLevel === 'beginner' ? 'BEGINNER ONLY - Generate only foundational basics' : desiredLevel === 'intermediate' ? 'BEGINNER TO INTERMEDIATE - No advanced topics' : 'FULL ROADMAP - Beginner to Advanced'}
 
-IMPORTANT: Generate a COMPLETE learning roadmap with AT LEAST 15-25 nodes organized hierarchically.
+CRITICAL REQUIREMENTS:
+1. Create a PROFESSIONAL, industry-standard learning pathway
+2. Generate EXACTLY ${nodeCount} nodes (strict limit - not more, not less)
+3. Follow sequential, logical progression
+4. Include realistic time estimates based on user's completion patterns (average completion rate: ${(avgCompletionRate * 100).toFixed(0)}%)
+5. ${desiredLevel === 'beginner' ? 'ONLY include beginner/fundamental content - NO intermediate or advanced topics' : desiredLevel === 'intermediate' ? 'Include beginner and intermediate content - NO advanced topics' : 'Include all levels from beginner to advanced'}
+6. Personalize based on user's existing skills - don't repeat what they already know
+7. Focus on actionable, sequential learning steps
 
-Return a valid JSON object with this structure:
+CRITICAL STRUCTURE RULES:
+1. ALL nodes MUST be connected in hierarchy (no orphaned nodes)
+2. Maximum ${nodeCount} nodes total (strict limit - count includes center node)
+3. Every node MUST have category/phase metadata for color-coding:
+   - Use "category": "Foundation" or "phase": "fundamental" for beginner content
+   - Use "category": "Core" or "phase": "intermediate" for intermediate content
+   - Use "category": "Advanced" or "phase": "advanced" for advanced content
+   - Use "category": "Project" or "phase": "project" for project nodes
+4. Structure: Center → Phases (2-6) → Sub-nodes (2+ per phase allowed)
+5. No random positions - follow exact positioning rules below
+6. Every sub-node MUST be connected to a phase node
+7. Every phase node MUST be connected to center node
+
+ROADMAP STRUCTURE (${desiredLevel === 'beginner' ? 'BEGINNER ONLY' : desiredLevel === 'intermediate' ? 'BEGINNER + INTERMEDIATE' : 'FULL ROADMAP'}):
+
+${desiredLevel === 'beginner' ? `
+BEGINNER ROADMAP (4-5 nodes total):
+1. CENTER NODE (id: "center"): Main topic
+2. FOUNDATION PHASE (2-3 nodes): Essential basics only
+   - Core concepts every beginner must know
+   - Fundamental skills to start
+3. BASIC PROJECT (1 node): Simple practical application
+` : desiredLevel === 'intermediate' ? `
+BEGINNER TO INTERMEDIATE ROADMAP (6-8 nodes total):
+1. CENTER NODE (id: "center"): Main topic
+2. FOUNDATION PHASE (2-3 nodes): Essential basics
+3. CORE PHASE (3-4 nodes): Intermediate concepts and skills
+4. BASIC PROJECT (1 node): Practical application
+` : `
+FULL ROADMAP (8-12 nodes total):
+1. CENTER NODE (id: "center"): Main topic
+2. FOUNDATION PHASE (2-3 nodes): Essential basics
+3. CORE PHASE (3-4 nodes): Intermediate concepts
+4. ADVANCED PHASE (2-3 nodes): Advanced topics and optimization
+5. PROJECTS (1-2 nodes): Real-world applications
+`}
+
+NODE POSITIONING RULES (CLEAN LEFT-RIGHT LAYOUT):
+- Canvas size: 1400x900 pixels
+- Center node at: x:700, y:450 (canvas center)
+- Main phase nodes (connected to center) positioned on LEFT and RIGHT sides:
+  - LEFT side: x:300, y: vertically stacked (250px apart, centered around y:450)
+  - RIGHT side: x:1100, y: vertically stacked (250px apart, centered around y:450)
+  - Split phases evenly: even indices go LEFT, odd indices go RIGHT
+  - If more than 6 phases, distribute in circle around center (radius 350px)
+- Sub-nodes (connected to phases) positioned directly under their parent:
+  - Evenly spaced horizontally (250px apart for better visibility)
+  - 200px vertical spacing below parent
+  - Center sub-nodes horizontally under their parent phase
+  - Each phase can have 2+ sub-nodes (flexible count)
+- Structure: Center → Left/Right Phases → Sub-nodes (clean, organized, not cluttered)
+- NO overlapping nodes - ensure minimum 20px padding between all nodes
+
+NODE FORMAT (MUST include category/phase for color-coding):
+- Center: {"id": "center", "type": "skill", "position": {"x": 700, "y": 450}, "data": {"label": "${topic}", "category": "Main Topic", "level": "${desiredLevel}", "progress": 0}}
+- Phase nodes: {"id": "phase-X", "type": "skill", "position": {...}, "data": {"label": "Phase Name", "category": "Foundation|Core|Advanced|Project", "phase": "fundamental|intermediate|advanced|project", "level": "...", "progress": 0}}
+- Topic nodes: {"id": "topic-X", "type": "topic", "position": {...}, "data": {"label": "Topic Name", "description": "What to learn", "category": "Foundation|Core|Advanced|Project", "phase": "fundamental|intermediate|advanced|project"}}
+- Milestone nodes: {"id": "milestone-X", "type": "milestone", "position": {...}, "data": {"label": "Milestone", "status": "pending", "estimatedHours": ${Math.round(10 / avgCompletionRate)}, "category": "Project", "phase": "project"}}
+- Course nodes: {"id": "course-X", "type": "course", "position": {...}, "data": {"label": "Course Name", "courseCode": "101", "credits": 3, "progress": 0, "category": "Foundation|Core|Advanced", "phase": "fundamental|intermediate|advanced"}}
+
+EDGES: Connect nodes in logical flow. Format:
+{"id": "e-[source]-[target]", "source": "[source-id]", "target": "[target-id]", "type": "straight", "animated": false, "style": {"stroke": "#4b5563", "strokeWidth": 1.5}}
+- Use STRAIGHT lines (not smoothstep) - Cacoo-style clean design
+- Connect center to ALL phase nodes (required)
+- Connect phases to their sub-nodes (required - no orphaned nodes)
+- Connect milestones to relevant phases
+- Create clear learning progression
+- CRITICAL: Every node except center MUST have exactly one incoming edge (no disconnected nodes)
+- All edges should be thin (1.5px) dark gray (#4b5563) straight lines
+
+Return a valid JSON object:
 {
   "title": "${topic} Learning Roadmap",
-  "description": "Complete learning path for ${topic}",
+  "description": "${desiredLevel === 'beginner' ? 'Beginner-friendly learning path' : desiredLevel === 'intermediate' ? 'Beginner to Intermediate learning path' : 'Complete learning path'} for ${topic}",
   "nodes": [...],
   "edges": [...]
 }
 
-NODE POSITIONING RULES (CRITICAL - PREVENT OVERLAPPING):
-- Canvas size: 1400x900 pixels
-- Minimum spacing: 200px horizontal, 150px vertical between nodes
-- Center node at: x:700, y:450
-- Use grid-like positioning in layers
-
-REQUIRED NODE STRUCTURE (create ALL of these):
-
-1. CENTER NODE (id: "center"):
-   {"id": "center", "type": "skill", "position": {"x": 700, "y": 450}, "data": {"label": "${topic}", "category": "Main Topic", "level": "beginner", "progress": 0}}
-
-2. PHASE NODES (4-6 nodes) - Positioned in a circle around center:
-   - "phase-1": Fundamentals (position: {x: 200, y: 150})
-   - "phase-2": Core Concepts (position: {x: 1200, y: 150})
-   - "phase-3": Intermediate (position: {x: 200, y: 750})
-   - "phase-4": Advanced (position: {x: 1200, y: 750})
-   - "phase-5": Projects (position: {x: 700, y: 850})
-   Use type: "skill" with data: {label, category, level, progress: 0}
-
-3. TOPIC NODES (10-15 nodes) - Spread under each phase:
-   - Phase 1 topics: x: 50-350, y: 50-300 (spaced 180px apart)
-   - Phase 2 topics: x: 1050-1350, y: 50-300
-   - Phase 3 topics: x: 50-350, y: 600-850
-   - Phase 4 topics: x: 1050-1350, y: 600-850
-   Use type: "topic" with data: {label, description: "what to learn"}
-
-4. MILESTONE NODES (3-5 nodes) - Middle column:
-   Position at x: 500-900, y: 200, 350, 550, 700 (spaced vertically)
-   Use type: "milestone" with data: {label, status: "pending", estimatedHours: number}
-
-5. COURSE NODES (2-3 nodes) - Near their related phases:
-   Use type: "course" with data: {label, courseCode: "101", credits: 3, progress: 0}
-
-EDGES: Connect ALL nodes. Format:
-{"id": "e-[source]-[target]", "source": "[source-id]", "target": "[target-id]", "type": "smoothstep", "animated": false}
-
-- Connect center to all phase nodes
-- Connect each phase to its topic nodes
-- Connect milestones to relevant phases
-- Every node MUST have at least one connection
-
-EXAMPLE POSITIONS for 20 nodes:
-- Center: (700, 450)
-- Phase 1-5: (200,150), (1200,150), (200,750), (1200,750), (700,850)
-- Topics row 1: (100,50), (300,50), (1100,50), (1300,50)
-- Topics row 2: (100,200), (300,200), (1100,200), (1300,200)
-- Topics row 3: (100,600), (300,600), (1100,600), (1300,600)
-- Milestones: (550,250), (850,250), (550,650), (850,650)
-
-NOW generate complete JSON for "${topic}". Include 15-25 nodes with WELL-SPACED positions (minimum 180px apart).
+IMPORTANT: Generate EXACTLY ${nodeCount} nodes (not more, not less). Make it digestible and professional.
 
 CRITICAL: Return ONLY pure JSON. No markdown, no \`\`\`, no explanation.`;
 
@@ -245,7 +351,7 @@ Use the same JSON format as before with nodes and edges. Make it comprehensive a
         id: `edge-skill-${m.id}`,
         source: 'skill-central',
         target: `milestone-${m.id}`,
-        type: 'smoothstep',
+        type: 'straight',
         animated: true,
       }));
 

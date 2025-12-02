@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Handle, Position, NodeProps } from 'reactflow';
-import { CheckCircle2, Circle, Clock } from 'lucide-react';
+import { getTextColor } from './nodeColorUtils';
 
 export interface MilestoneNodeData {
   label: string;
@@ -12,36 +12,31 @@ export interface MilestoneNodeData {
 }
 
 export const MilestoneNode = memo(({ data, selected }: NodeProps<MilestoneNodeData>) => {
-  const isCompleted = data.status === 'completed';
-  const isInProgress = data.status === 'in-progress';
+  // Cacoo-style: Red/Orange for milestones (projects/advanced)
+  const bgColor = '#f59e0b'; // Orange
+  const textColor = getTextColor(bgColor);
 
   return (
     <>
-      <Handle type="target" position={Position.Top} className="w-2 h-2 !bg-chart-3" />
-      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-chart-3" />
+      <Handle type="target" position={Position.Top} className="w-2 h-2 !bg-gray-600" />
+      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-gray-600" />
       <div 
-        className={`w-[140px] bg-background border rounded-lg shadow-sm p-2 transition-all ${
-          selected ? 'ring-2 ring-chart-3 shadow-md' : 'hover:shadow-md'
-        } ${isCompleted ? 'bg-primary/5 border-primary/30' : ''}`}
+        className={`min-w-[150px] max-w-[190px] rounded-md shadow-md p-3 transition-all ${
+          selected ? 'ring-2 ring-gray-400 shadow-lg' : 'hover:shadow-lg'
+        }`}
+        style={{
+          backgroundColor: bgColor,
+          color: textColor,
+        }}
       >
-        <div className="flex items-center gap-1.5">
-          {isCompleted ? (
-            <CheckCircle2 className="w-3 h-3 text-primary flex-shrink-0" />
-          ) : isInProgress ? (
-            <Clock className="w-3 h-3 text-chart-3 flex-shrink-0" />
-          ) : (
-            <Circle className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-          )}
-          <span className="text-[11px] font-medium truncate">{data.label}</span>
+        <div className="text-center">
+          <span className="text-sm font-semibold leading-tight block">
+            {data.label}
+          </span>
         </div>
-        {data.status && (
-          <div className="mt-0.5 text-[10px] text-muted-foreground truncate">
-            {data.status}
-          </div>
-        )}
       </div>
-      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-chart-3" />
-      <Handle type="source" position={Position.Bottom} className="w-2 h-2 !bg-chart-3" />
+      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-gray-600" />
+      <Handle type="source" position={Position.Bottom} className="w-2 h-2 !bg-gray-600" />
     </>
   );
 });

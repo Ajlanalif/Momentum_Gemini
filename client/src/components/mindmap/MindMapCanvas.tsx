@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useEffect } from 'react';
+import { useCallback, useMemo, useEffect, useImperativeHandle, forwardRef, useRef } from 'react';
 import ReactFlow, {
   Node,
   Edge,
@@ -15,9 +15,11 @@ import ReactFlow, {
   EdgeChange,
   ConnectionLineType,
   ConnectionMode,
-  useReactFlow,
+  ReactFlowProvider,
+  MarkerType,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
+import dagre from 'dagre';
 
 import { CourseNode } from './CourseNode';
 import { SkillNode } from './SkillNode';
@@ -33,9 +35,123 @@ interface MindMapCanvasProps {
   onNodeClick?: (event: React.MouseEvent, node: Node) => void;
   onNodeDoubleClick?: (event: React.MouseEvent, node: Node) => void;
   editable?: boolean;
+  onZoomControlsReady?: (controls: { zoomIn: () => void; zoomOut: () => void; fitView: () => void }) => void;
 }
 
-export function MindMapCanvas({
+// Apply tree layout using Dagre (top-down hierarchical tree)
+const applyTreeLayout = (nodes: Node[], edges: Edge[]): { nodes: Node[]; edges: Edge[] } => {
+  if (nodes.length === 0) return { nodes, edges };
+
+  // Default node dimensions (matching the node component min/max widths)
+  const DEFAULT_NODE_WIDTH = 180;
+  const DEFAULT_NODE_HEIGHT = 80;
+
+  // If no edges, layout nodes in a simple grid
+  if (edges.length === 0) {
+    const cols = Math.ceil(Math.sqrt(nodes.length));
+    const spacing = 200; // Reduced from 250 - just enough to prevent overlap
+    const startX = 200;
+    const startY = 100;
+    
+    const layoutedNodes = nodes.map((node, index) => ({
+      ...node,
+      width: node.width || DEFAULT_NODE_WIDTH,
+      height: node.height || DEFAULT_NODE_HEIGHT,
+      position: {
+        x: startX + (index % cols) * spacing - DEFAULT_NODE_WIDTH / 2,
+        y: startY + Math.floor(index / cols) * spacing - DEFAULT_NODE_HEIGHT / 2,
+      },
+    }));
+    
+    return { nodes: layoutedNodes, edges };
+  }
+
+  const dagreGraph = new dagre.graphlib.Graph();
+  dagreGraph.setDefaultEdgeLabel(() => ({}));
+  dagreGraph.setGraph({
+    rankdir: 'TB', // Top to bottom (tree style)
+    nodesep: 50,   // Horizontal spacing between nodes at same level (prevents edge overlap)
+    ranksep: 120,  // Vertical spacing between levels (allows better edge routing)
+    align: 'UL',   // Align to upper left
+    acyclicer: 'greedy',
+    ranker: 'tight-tree', // Use tight-tree for proper tree layout
+    edgesep: 60,   // Increased: Minimum separation between edges to prevent overlaps
+  });
+
+  // Add nodes to dagre graph with their dimensions
+  nodes.forEach((node) => {
+    const width = node.width || DEFAULT_NODE_WIDTH;
+    const height = node.height || DEFAULT_NODE_HEIGHT;
+    dagreGraph.setNode(node.id, {
+      width,
+      height,
+    });
+  });
+
+  // Add edges to dagre graph
+  edges.forEach((edge) => {
+    dagreGraph.setEdge(edge.source, edge.target);
+  });
+
+  // Calculate layout
+  dagre.layout(dagreGraph);
+
+  // Update node positions based on layout
+  const layoutedNodes = nodes.map((node) => {
+    const nodeWithPosition = dagreGraph.node(node.id);
+    const width = node.width || DEFAULT_NODE_WIDTH;
+    const height = node.height || DEFAULT_NODE_HEIGHT;
+    
+    if (nodeWithPosition) {
+      return {
+        ...node,
+        width, // Ensure width is set
+        height, // Ensure height is set
+        position: {
+          x: nodeWithPosition.x - width / 2,
+          y: nodeWithPosition.y - height / 2,
+        },
+      };
+    }
+    // Fallback if dagre didn't position the node
+    return {
+      ...node,
+      width,
+      height,
+      position: node.position || { x: 0, y: 0 },
+    };
+  });
+
+  // Enhance edges with proper tree-style appearance
+  const layoutedEdges = edges.map((edge) => ({
+    ...edge,
+    type: 'smoothstep', // Smooth step edges for tree look
+    style: {
+      stroke: '#4b5563', // Dark gray
+      strokeWidth: 2, // Slightly thicker for visibility
+    },
+    animated: false,
+    markerEnd: {
+      type: MarkerType.ArrowClosed,
+      width: 20,
+      height: 20,
+      color: '#4b5563',
+    },
+  }));
+
+  return { nodes: layoutedNodes, edges: layoutedEdges };
+};
+
+// Define nodeTypes outside component to avoid recreation
+const nodeTypes = {
+  course: CourseNode,
+  skill: SkillNode,
+  milestone: MilestoneNode,
+  topic: TopicNode,
+  custom: CustomNode,
+};
+
+const MindMapCanvasInner = forwardRef<any, MindMapCanvasProps>(({
   initialNodes = [],
   initialEdges = [],
   onNodesChange,
@@ -43,65 +159,151 @@ export function MindMapCanvas({
   onNodeClick,
   onNodeDoubleClick,
   editable = true,
-}: MindMapCanvasProps) {
-  const [nodes, setNodes, onNodesChangeInternal] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChangeInternal] = useEdgesState(initialEdges);
-  const { setCenter } = useReactFlow();
-
-  // Update nodes and edges when initial values change
-  useEffect(() => {
-    setNodes(initialNodes);
-  }, [initialNodes, setNodes]);
-
-  useEffect(() => {
-    setEdges(initialEdges);
-  }, [initialEdges, setEdges]);
-
-  // Center on root node when nodes load
-  useEffect(() => {
-    if (initialNodes.length > 0) {
-      // Find root node - look for 'center', 'root', or first node
-      const rootNode = initialNodes.find(n => 
-        n.id === 'center' || 
-        n.id === 'root' || 
-        n.id.includes('central')
-      ) || initialNodes[0];
-      
-      if (rootNode) {
-        // Small delay to ensure ReactFlow is ready
-        setTimeout(() => {
-          setCenter(
-            rootNode.position.x + 80, // offset for node width
-            rootNode.position.y + 40, // offset for node height
-            { zoom: 0.8, duration: 300 }
-          );
-        }, 100);
+  onZoomControlsReady,
+}, ref) => {
+  // Apply tree layout to initial nodes and edges (only if positions are missing)
+  const { nodes: layoutedNodes, edges: layoutedEdges } = useMemo(() => {
+    // Ensure nodes have required properties
+    const normalizedNodes = (initialNodes || []).map(node => ({
+      ...node,
+      type: node.type || 'custom',
+      data: node.data || { label: 'Untitled' },
+      width: node.width || 180,
+      height: node.height || 80,
+    }));
+    
+    // Check if nodes have intentionally set positions (not all at origin)
+    // If all nodes are at (0,0) or invalid, apply tree layout by default
+    const hasValidPositions = normalizedNodes.length > 0 && normalizedNodes.every(node => 
+      node.position && 
+      typeof node.position.x === 'number' && 
+      typeof node.position.y === 'number' &&
+      !isNaN(node.position.x) && 
+      !isNaN(node.position.y) &&
+      (node.position.x !== 0 || node.position.y !== 0) // Not all at origin
+    );
+    
+    // Always apply tree layout by default unless positions are intentionally set
+    if (hasValidPositions && normalizedNodes.length > 1) {
+      // Check if positions are diverse (not all clustered at same spot)
+      const positions = normalizedNodes.map(n => n.position);
+      const uniquePositions = new Set(positions.map(p => `${p.x},${p.y}`));
+      // If positions are diverse, preserve them; otherwise apply tree layout
+      if (uniquePositions.size > normalizedNodes.length * 0.5) {
+        return { nodes: normalizedNodes, edges: initialEdges || [] };
       }
     }
-  }, [initialNodes, setCenter]);
+    
+    // Default: apply tree layout
+    return applyTreeLayout(normalizedNodes, initialEdges || []);
+  }, [initialNodes, initialEdges]);
 
-  // Custom node types
-  const nodeTypes = useMemo(
-    () => ({
-      course: CourseNode,
-      skill: SkillNode,
-      milestone: MilestoneNode,
-      topic: TopicNode,
-      custom: CustomNode,
-    }),
-    []
-  );
+  const [nodes, setNodes, onNodesChangeInternal] = useNodesState(layoutedNodes);
+  const [edges, setEdges, onEdgesChangeInternal] = useEdgesState(layoutedEdges);
+  
+  // Store ReactFlow instance in ref (set via onInit callback)
+  const reactFlowInstanceRef = useRef<any>(null);
+  
+  // Handle ReactFlow initialization
+  const onInit = useCallback((instance: any) => {
+    reactFlowInstanceRef.current = instance;
+    if (onZoomControlsReady) {
+      onZoomControlsReady({
+        zoomIn: () => instance.zoomIn(),
+        zoomOut: () => instance.zoomOut(),
+        fitView: (options?: any) => instance.fitView(options),
+      });
+    }
+  }, [onZoomControlsReady]);
+
+  // Re-apply layout when initial nodes/edges change
+  // Only auto-apply tree layout if nodes don't have positions or if structure changed significantly
+  useEffect(() => {
+    // Normalize nodes before applying layout
+    const normalizedNodes = (initialNodes || []).map(node => ({
+      ...node,
+      type: node.type || 'custom',
+      data: node.data || { label: 'Untitled' },
+      width: node.width || 180,
+      height: node.height || 80,
+    }));
+    
+    // Check if nodes have intentionally set positions (not all at origin)
+    const hasValidPositions = normalizedNodes.length > 0 && normalizedNodes.every(node => 
+      node.position && 
+      typeof node.position.x === 'number' && 
+      typeof node.position.y === 'number' &&
+      !isNaN(node.position.x) && 
+      !isNaN(node.position.y) &&
+      (node.position.x !== 0 || node.position.y !== 0) // Not all at origin
+    );
+    
+    // Always apply tree layout by default unless positions are intentionally set
+    if (hasValidPositions && normalizedNodes.length > 1) {
+      // Check if positions are diverse (not all clustered at same spot)
+      const positions = normalizedNodes.map(n => n.position);
+      const uniquePositions = new Set(positions.map(p => `${p.x},${p.y}`));
+      // If positions are diverse, preserve them; otherwise apply tree layout
+      if (uniquePositions.size > normalizedNodes.length * 0.5) {
+        setNodes(normalizedNodes);
+        setEdges(initialEdges || []);
+        return;
+      }
+    }
+    
+    // Default: apply tree layout
+    const { nodes: updatedNodes, edges: updatedEdges } = applyTreeLayout(normalizedNodes, initialEdges || []);
+    setNodes(updatedNodes);
+    setEdges(updatedEdges);
+  }, [initialNodes, initialEdges, setNodes, setEdges]);
+
+  // Fit view to show all nodes when nodes load or change
+  useEffect(() => {
+    if (nodes.length > 0 && reactFlowInstanceRef.current) {
+      // Small delay to ensure ReactFlow is ready and nodes are positioned
+      const timeoutId = setTimeout(() => {
+        if (reactFlowInstanceRef.current) {
+          reactFlowInstanceRef.current.fitView({ 
+            padding: 0.1, // Reduced padding (10%) to fit more nodes on screen
+            duration: 500, // Smooth animation
+            minZoom: 0.1, // Allow more zoom out for large mindmaps
+            maxZoom: 2,
+            includeHiddenNodes: false
+          });
+        }
+      }, 500); // Longer delay to ensure layout and rendering is complete
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [nodes.length]); // Only trigger when node count changes
+
 
   // Handle connection between nodes
   const onConnect = useCallback(
     (params: Connection) => {
       if (editable) {
-        const newEdges = addEdge({ ...params, type: 'smoothstep', animated: false }, edges);
-        setEdges(newEdges);
-        onEdgesChange?.(newEdges);
+        const newEdges = addEdge({ 
+          ...params, 
+          type: 'smoothstep', // Tree-style smooth step edges
+          animated: false,
+          style: { stroke: '#4b5563', strokeWidth: 2 },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 20,
+            height: 20,
+            color: '#4b5563',
+          },
+        }, edges);
+        
+        // Re-apply layout with new edges
+        const { nodes: updatedNodes, edges: updatedEdges } = applyTreeLayout(nodes, newEdges);
+        setNodes(updatedNodes);
+        setEdges(updatedEdges);
+        onEdgesChange?.(updatedEdges);
+        onNodesChange?.(updatedNodes);
       }
     },
-    [editable, edges, setEdges, onEdgesChange]
+    [editable, edges, nodes, setEdges, setNodes, onEdgesChange, onNodesChange]
   );
 
   // Handle node changes and notify parent
@@ -116,9 +318,24 @@ export function MindMapCanvas({
   const handleEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
       onEdgesChangeInternal(changes);
+      
+      // After edges change, get the updated edges and re-apply layout
+      // We need to wait for the state to update, so we'll handle this in the effect below
     },
     [onEdgesChangeInternal]
   );
+
+  // Re-apply layout when edges are deleted (track edge count to detect deletions)
+  const prevEdgeCountRef = useRef(edges.length);
+  useEffect(() => {
+    // Only re-apply layout if edge count changed (edge was added or deleted)
+    if (nodes.length > 0 && prevEdgeCountRef.current !== edges.length) {
+      prevEdgeCountRef.current = edges.length;
+      const { nodes: updatedNodes, edges: updatedEdges } = applyTreeLayout(nodes, edges);
+      setNodes(updatedNodes);
+      setEdges(updatedEdges);
+    }
+  }, [edges.length, nodes, edges, setNodes, setEdges]);
 
   // Notify parent of node changes after state update
   useEffect(() => {
@@ -134,8 +351,58 @@ export function MindMapCanvas({
     }
   }, [edges, onEdgesChange]);
 
-  // Node color for minimap
+  // Expose zoom controls to parent
+  useImperativeHandle(ref, () => ({
+    zoomIn: () => {
+      if (reactFlowInstanceRef.current) {
+        reactFlowInstanceRef.current.zoomIn();
+      }
+    },
+    zoomOut: () => {
+      if (reactFlowInstanceRef.current) {
+        reactFlowInstanceRef.current.zoomOut();
+      }
+    },
+    fitView: () => {
+      if (reactFlowInstanceRef.current) {
+        reactFlowInstanceRef.current.fitView({ padding: 0.1, duration: 500, minZoom: 0.1, maxZoom: 2 });
+      }
+    },
+  }));
+
+  // Node color for minimap - with category/phase-based coloring
   const nodeColor = (node: Node) => {
+    const nodeData = node.data || {};
+    const category = (nodeData.category || '').toLowerCase();
+    const phase = (nodeData.phase || '').toLowerCase();
+    const label = (nodeData.label || '').toLowerCase();
+    const level = (nodeData.level || '').toLowerCase();
+
+    // Color by phase/category first (most important)
+    if (phase.includes('fundamental') || phase.includes('foundation') || 
+        category.includes('foundation') || category.includes('fundamental') ||
+        label.includes('fundamental') || label.includes('foundation')) {
+      return 'hsl(var(--chart-1))'; // Green for fundamentals
+    }
+    
+    if (phase.includes('intermediate') || phase.includes('core') ||
+        category.includes('intermediate') || category.includes('core') ||
+        level === 'intermediate') {
+      return 'hsl(var(--chart-2))'; // Blue for intermediate
+    }
+    
+    if (phase.includes('advanced') || phase.includes('expert') ||
+        category.includes('advanced') || category.includes('expert') ||
+        level === 'advanced' || level === 'expert') {
+      return 'hsl(var(--chart-3))'; // Orange for advanced
+    }
+    
+    if (phase.includes('project') || category.includes('project') ||
+        label.includes('project') || node.type === 'milestone') {
+      return 'hsl(var(--chart-4))'; // Purple for projects
+    }
+
+    // Fallback to type-based coloring
     switch (node.type) {
       case 'course':
         return 'hsl(var(--chart-1))';
@@ -161,8 +428,9 @@ export function MindMapCanvas({
         onConnect={onConnect}
         onNodeClick={onNodeClick}
         onNodeDoubleClick={onNodeDoubleClick}
+        onInit={onInit}
         nodeTypes={nodeTypes}
-        fitView
+        fitView={false}
         attributionPosition="bottom-left"
         className="bg-background"
         nodesDraggable={editable}
@@ -170,14 +438,26 @@ export function MindMapCanvas({
         elementsSelectable={editable}
         connectionMode={ConnectionMode.Loose}
         connectionLineType={ConnectionLineType.SmoothStep}
+        panOnDrag={true}
+        zoomOnScroll={true}
+        preventScrolling={false}
         connectionLineStyle={{
-          stroke: 'hsl(var(--primary))',
+          stroke: '#4b5563', // Dark gray
           strokeWidth: 2,
         }}
         defaultEdgeOptions={{
-          type: 'smoothstep',
+          type: 'smoothstep', // Tree-style smooth step edges
           animated: false,
-          style: { strokeWidth: 2 },
+          style: { 
+            strokeWidth: 2, 
+            stroke: '#4b5563', // Dark gray
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 20,
+            height: 20,
+            color: '#4b5563',
+          },
         }}
       >
         <Background 
@@ -200,5 +480,15 @@ export function MindMapCanvas({
         </Panel>
       </ReactFlow>
     </div>
+  );
+});
+
+MindMapCanvasInner.displayName = 'MindMapCanvasInner';
+
+export function MindMapCanvas(props: MindMapCanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <MindMapCanvasInner {...props} />
+    </ReactFlowProvider>
   );
 }

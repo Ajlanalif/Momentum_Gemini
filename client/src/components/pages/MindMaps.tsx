@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { Node, Edge, ReactFlowProvider } from 'reactflow';
+import { Node, Edge, MarkerType } from 'reactflow';
 import { Plus, Network, Grid3x3, Trash2, Edit, Eye, Folder, FolderOpen, FolderPlus, ChevronRight, Home, MoreVertical, Sparkles, Loader2, ArrowLeft } from 'lucide-react';
 import { Card, CardTitle, CardDescription } from '../ui/card';
 import { Button } from '../ui/button';
@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from '../ui/select';
 import { MindMapCanvas } from '../mindmap/MindMapCanvas';
+import { MindMapHierarchicalView } from '../mindmap/MindMapHierarchicalView';
 import { MindMapToolbar } from '../mindmap/MindMapToolbar';
 import { toast } from 'sonner';
 import dagre from 'dagre';
@@ -68,7 +69,7 @@ interface MindMap {
 }
 
 export function MindMaps() {
-  const [view, setView] = useState<'list' | 'canvas'>('list');
+  const [view, setView] = useState<'list' | 'canvas' | 'hierarchical'>('list');
   const [mindMaps, setMindMaps] = useState<MindMap[]>([]);
   const [folders, setFolders] = useState<MindMapFolder[]>([]);
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
@@ -120,6 +121,12 @@ export function MindMaps() {
   });
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  const autoSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [zoomControls, setZoomControls] = useState<{
+    zoomIn: () => void;
+    zoomOut: () => void;
+    fitView: () => void;
+  } | null>(null);
 
   // Fetch folders and mind maps on component mount
   useEffect(() => {
@@ -303,7 +310,21 @@ export function MindMaps() {
 
   // Open mind map in canvas
   const handleOpenMindMap = (mindMap: MindMap) => {
-    setSelectedMindMap(mindMap);
+    // Auto-apply tree layout by default when opening
+    if (mindMap.nodes.length > 0) {
+      const { nodes: layoutedNodes, edges: layoutedEdges } = applyDagreLayout(
+        mindMap.nodes,
+        mindMap.edges,
+        'tree' // Default to tree layout
+      );
+      setSelectedMindMap({
+        ...mindMap,
+        nodes: layoutedNodes,
+        edges: layoutedEdges,
+      });
+    } else {
+      setSelectedMindMap(mindMap);
+    }
     setView('canvas');
   };
 
@@ -342,8 +363,8 @@ export function MindMaps() {
         id: `node-${Date.now()}`,
         type,
         position: {
-          x: Math.random() * 400 + 100,
-          y: Math.random() * 400 + 100,
+          x: 0, // Will be positioned by layout algorithm
+          y: 0,
         },
         data: {
           label: `New ${type.charAt(0).toUpperCase() + type.slice(1)}`,
@@ -356,9 +377,18 @@ export function MindMaps() {
         },
       };
 
+      const updatedNodes = [...selectedMindMap.nodes, newNode];
+      // Auto-apply radial layout when node is added
+      const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(
+        updatedNodes,
+        selectedMindMap.edges,
+        'TB'
+      );
+
       setSelectedMindMap({
         ...selectedMindMap,
-        nodes: [...selectedMindMap.nodes, newNode],
+        nodes: layoutedNodes,
+        edges: layoutedEdges,
         updatedAt: new Date().toISOString(),
       });
 
@@ -367,49 +397,427 @@ export function MindMaps() {
     [selectedMindMap]
   );
 
-  // Auto-layout algorithm using dagre
+  // Collision detection helper
+  const checkCollision = (
+    node1: { position: { x: number; y: number }; width?: number; height?: number },
+    node2: { position: { x: number; y: number }; width?: number; height?: number },
+    padding: number = 20
+  ): boolean => {
+    const w1 = node1.width || 250;
+    const h1 = node1.height || 150;
+    const w2 = node2.width || 250;
+    const h2 = node2.height || 150;
+
+    return !(
+      node1.position.x + w1 + padding < node2.position.x ||
+      node2.position.x + w2 + padding < node1.position.x ||
+      node1.position.y + h1 + padding < node2.position.y ||
+      node2.position.y + h2 + padding < node1.position.y
+    );
+  };
+
+  // Build complete multi-level hierarchy tree
+  const buildHierarchy = (
+    nodes: Node[],
+    edges: Edge[],
+    rootId: string
+  ): Map<string, Node[]> => {
+    const hierarchy = new Map<string, Node[]>();
+    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    const childrenMap = new Map<string, string[]>();
+
+    // Build parent-child relationships from edges
+    edges.forEach(edge => {
+      if (!childrenMap.has(edge.source)) {
+        childrenMap.set(edge.source, []);
+      }
+      childrenMap.get(edge.source)!.push(edge.target);
+    });
+
+    // Recursively build hierarchy
+    const buildLevel = (parentId: string): Node[] => {
+      const childIds = childrenMap.get(parentId) || [];
+      const children: Node[] = [];
+      
+      childIds.forEach(childId => {
+        const childNode = nodeMap.get(childId);
+        if (childNode) {
+          children.push(childNode);
+          // Recursively get grandchildren
+          const grandchildren = buildLevel(childId);
+          if (grandchildren.length > 0) {
+            if (!hierarchy.has(childId)) {
+              hierarchy.set(childId, []);
+            }
+            hierarchy.get(childId)!.push(...grandchildren);
+          }
+        }
+      });
+
+      return children;
+    };
+
+    // Build from root
+    const rootChildren = buildLevel(rootId);
+    if (rootChildren.length > 0) {
+      hierarchy.set(rootId, rootChildren);
+    }
+
+    return hierarchy;
+  };
+
+  // Custom radial layout algorithm (Cacoo-style) with collision detection
   const getLayoutedElements = (
     nodes: Node[],
     edges: Edge[],
     direction: 'TB' | 'LR' = 'TB'
   ) => {
-    const dagreGraph = new dagre.graphlib.Graph();
-    dagreGraph.setDefaultEdgeLabel(() => ({}));
-    dagreGraph.setGraph({ rankdir: direction });
+    if (nodes.length === 0) return { nodes, edges };
 
-    nodes.forEach((node) => {
-      dagreGraph.setNode(node.id, { width: 250, height: 150 });
-    });
-
-    edges.forEach((edge) => {
-      dagreGraph.setEdge(edge.source, edge.target);
-    });
-
-    dagre.layout(dagreGraph);
-
-    const layoutedNodes = nodes.map((node) => {
-      const nodeWithPosition = dagreGraph.node(node.id);
+    // Handle edge case: only center node
+    if (nodes.length === 1) {
+      const centerX = 700;
+      const centerY = 450;
+      const nodeWidth = 250;
+      const nodeHeight = 150;
       return {
+        nodes: [{
+          ...nodes[0],
+          position: { x: centerX - nodeWidth / 2, y: centerY - nodeHeight / 2 },
+        }],
+        edges,
+      };
+    }
+
+    // Handle edge case: no edges - position nodes in a grid
+    if (edges.length === 0) {
+      const nodeWidth = 250;
+      const nodeHeight = 150;
+      const spacing = 300;
+      const cols = Math.ceil(Math.sqrt(nodes.length));
+      const layoutedNodes = nodes.map((node, index) => ({
         ...node,
         position: {
-          x: nodeWithPosition.x - 125,
-          y: nodeWithPosition.y - 75,
+          x: 200 + (index % cols) * spacing,
+          y: 200 + Math.floor(index / cols) * spacing,
         },
-      };
+      }));
+      return { nodes: layoutedNodes, edges };
+    }
+
+    // Find center/root node
+    const rootNode = nodes.find(
+      n => n.id === 'center' || 
+           n.id === 'root' || 
+           n.id.includes('central') ||
+           !edges.some(e => e.target === n.id)
+    ) || nodes[0];
+
+    // Build complete hierarchy tree
+    const hierarchy = buildHierarchy(nodes, edges, rootNode.id);
+    const phaseNodes = hierarchy.get(rootNode.id) || [];
+
+    // Build sub-nodes map for all levels
+    const subNodesMap = new Map<string, Node[]>();
+    hierarchy.forEach((children, parentId) => {
+      if (parentId !== rootNode.id) {
+        subNodesMap.set(parentId, children);
+      }
     });
+
+    // Spacing constants (increased for better visibility)
+    const PHASE_VERTICAL_SPACING = 250; // Increased from 200
+    const SUB_NODE_HORIZONTAL_SPACING = 250; // Increased from 220
+    const SUB_NODE_VERTICAL_SPACING = 200; // Increased from 180
+    const MIN_PADDING = 20; // Minimum padding between nodes
+
+    // Position center node at canvas center
+    const centerX = 700;
+    const centerY = 450;
+    const nodeWidth = 250;
+    const nodeHeight = 150;
+    const layoutedNodes: Node[] = [];
+
+    // Position center node (center of 1400x900 canvas)
+    const centerPosition = { x: centerX - nodeWidth / 2, y: centerY - nodeHeight / 2 };
+    layoutedNodes.push({
+      ...rootNode,
+      position: centerPosition,
+    });
+
+    // Handle edge case: too many phases (>6) - use circular distribution
+    if (phaseNodes.length > 6) {
+      const radius = 350;
+      phaseNodes.forEach((phaseNode, index) => {
+        const angle = (index / phaseNodes.length) * 2 * Math.PI - Math.PI / 2;
+        const x = centerX + radius * Math.cos(angle) - nodeWidth / 2;
+        const y = centerY + radius * Math.sin(angle) - nodeHeight / 2;
+        layoutedNodes.push({
+          ...phaseNode,
+          position: { x, y },
+        });
+      });
+    } else {
+      // Position phase nodes on LEFT and RIGHT sides of center (clean split)
+      const phasePositions: Array<{x: number, y: number}> = [];
+      
+      // Split phases between left and right sides
+      const leftPhases: Node[] = [];
+      const rightPhases: Node[] = [];
+      
+      phaseNodes.forEach((phase, index) => {
+        if (index % 2 === 0) {
+          leftPhases.push(phase);
+        } else {
+          rightPhases.push(phase);
+        }
+      });
+      
+      // Position left side phases (vertically stacked on left)
+      const leftX = 300;
+      const leftStartY = centerY - ((leftPhases.length - 1) * PHASE_VERTICAL_SPACING) / 2;
+      leftPhases.forEach((phase, index) => {
+        phasePositions.push({
+          x: leftX - nodeWidth / 2,
+          y: leftStartY + index * PHASE_VERTICAL_SPACING - nodeHeight / 2,
+        });
+      });
+      
+      // Position right side phases (vertically stacked on right)
+      const rightX = 1100;
+      const rightStartY = centerY - ((rightPhases.length - 1) * PHASE_VERTICAL_SPACING) / 2;
+      rightPhases.forEach((phase, index) => {
+        phasePositions.push({
+          x: rightX - nodeWidth / 2,
+          y: rightStartY + index * PHASE_VERTICAL_SPACING - nodeHeight / 2,
+        });
+      });
+      
+      // Reorder phaseNodes to match positions (left first, then right)
+      const reorderedPhaseNodes = [...leftPhases, ...rightPhases];
+
+      // Position phase nodes (using reordered list)
+      reorderedPhaseNodes.forEach((phaseNode, index) => {
+        if (index < phasePositions.length) {
+          layoutedNodes.push({
+            ...phaseNode,
+            position: phasePositions[index],
+          });
+        }
+      });
+
+      // Position sub-nodes directly under their parent phases (clean vertical alignment)
+      reorderedPhaseNodes.forEach((phaseNode, phaseIndex) => {
+        const subNodes = subNodesMap.get(phaseNode.id) || [];
+        if (subNodes.length === 0) return;
+
+        const phasePos = phasePositions[phaseIndex];
+        const phaseCenterX = phasePos.x + nodeWidth / 2; // Center X of phase node
+        const subNodeWidth = 180;
+        const subNodeHeight = 100;
+        const totalWidth = (subNodes.length - 1) * SUB_NODE_HORIZONTAL_SPACING + subNodeWidth;
+        const startX = phaseCenterX - (totalWidth / 2) + (subNodeWidth / 2);
+        const subNodeY = phasePos.y + nodeHeight + SUB_NODE_VERTICAL_SPACING;
+
+        subNodes.forEach((subNode, subIndex) => {
+          const subNodePosition = {
+            x: startX + subIndex * SUB_NODE_HORIZONTAL_SPACING - subNodeWidth / 2,
+            y: subNodeY - subNodeHeight / 2,
+          };
+
+          // Check for collisions with existing nodes
+          let adjustedPosition = { ...subNodePosition };
+          let attempts = 0;
+          while (attempts < 10) {
+            const hasCollision = layoutedNodes.some(existingNode => 
+              checkCollision(
+                { position: adjustedPosition, width: subNodeWidth, height: subNodeHeight },
+                { position: existingNode.position, width: nodeWidth, height: nodeHeight },
+                MIN_PADDING
+              )
+            );
+            
+            if (!hasCollision) break;
+            
+            // Adjust position if collision detected
+            adjustedPosition.y += subNodeHeight + MIN_PADDING;
+            attempts++;
+          }
+
+          layoutedNodes.push({
+            ...subNode,
+            position: adjustedPosition,
+          });
+        });
+      });
+    }
+
+    // Add any remaining nodes that weren't positioned (orphaned nodes)
+    const positionedIds = new Set(layoutedNodes.map(n => n.id));
+    const orphanedNodes = nodes.filter(node => !positionedIds.has(node.id));
+    
+    if (orphanedNodes.length > 0) {
+      // Position orphaned nodes in a grid at the bottom with proper spacing
+      const orphanNodeWidth = 200;
+      const orphanNodeHeight = 120;
+      const orphanSpacing = 250;
+      const cols = 4;
+      
+      orphanedNodes.forEach((node, index) => {
+        let orphanPosition = {
+          x: 200 + (index % cols) * orphanSpacing,
+          y: 800 + Math.floor(index / cols) * (orphanNodeHeight + 50),
+        };
+
+        // Check for collisions
+        let attempts = 0;
+        while (attempts < 10) {
+          const hasCollision = layoutedNodes.some(existingNode => 
+            checkCollision(
+              { position: orphanPosition, width: orphanNodeWidth, height: orphanNodeHeight },
+              { position: existingNode.position, width: nodeWidth, height: nodeHeight },
+              MIN_PADDING
+            )
+          );
+          
+          if (!hasCollision) break;
+          
+          orphanPosition.y += orphanNodeHeight + MIN_PADDING;
+          attempts++;
+        }
+
+        layoutedNodes.push({
+          ...node,
+          position: orphanPosition,
+        });
+      });
+    }
 
     return { nodes: layoutedNodes, edges };
   };
 
-  // Handle layout
+  // Apply Dagre layout based on direction
+  const applyDagreLayout = (
+    nodes: Node[],
+    edges: Edge[],
+    direction: 'horizontal' | 'vertical' | 'tree'
+  ): { nodes: Node[]; edges: Edge[] } => {
+    if (nodes.length === 0) return { nodes, edges };
+
+    const DEFAULT_NODE_WIDTH = 180;
+    const DEFAULT_NODE_HEIGHT = 80;
+
+    // If no edges, layout nodes in a grid
+    if (edges.length === 0) {
+      const cols = Math.ceil(Math.sqrt(nodes.length));
+      const spacing = 200; // Reduced from 250 - just enough to prevent overlap
+      const startX = 200;
+      const startY = 100;
+      
+      const layoutedNodes = nodes.map((node, index) => ({
+        ...node,
+        width: node.width || DEFAULT_NODE_WIDTH,
+        height: node.height || DEFAULT_NODE_HEIGHT,
+        position: {
+          x: startX + (index % cols) * spacing - DEFAULT_NODE_WIDTH / 2,
+          y: startY + Math.floor(index / cols) * spacing - DEFAULT_NODE_HEIGHT / 2,
+        },
+      }));
+      
+      return { nodes: layoutedNodes, edges };
+    }
+
+    const dagreGraph = new dagre.graphlib.Graph();
+    dagreGraph.setDefaultEdgeLabel(() => ({}));
+    
+    // Set direction based on layout type
+    let rankdir: 'TB' | 'LR' | 'BT' | 'RL' = 'TB';
+    if (direction === 'horizontal') {
+      rankdir = 'LR'; // Left to right
+    } else if (direction === 'vertical') {
+      rankdir = 'TB'; // Top to bottom
+    } else { // tree
+      rankdir = 'TB'; // Top to bottom tree
+    }
+
+    dagreGraph.setGraph({
+      rankdir,
+      nodesep: direction === 'horizontal' ? 60 : 50,  // Slightly increased to prevent edge overlap
+      ranksep: direction === 'horizontal' ? 120 : 120, // Slightly increased for better edge routing
+      align: 'UL',
+      acyclicer: 'greedy',
+      ranker: direction === 'tree' ? 'tight-tree' : 'network-simplex',
+      edgesep: 60, // Increased edge separation to prevent overlaps
+    });
+
+    // Add nodes to dagre graph
+    nodes.forEach((node) => {
+      const width = node.width || DEFAULT_NODE_WIDTH;
+      const height = node.height || DEFAULT_NODE_HEIGHT;
+      dagreGraph.setNode(node.id, { width, height });
+    });
+
+    // Add edges to dagre graph
+    edges.forEach((edge) => {
+      dagreGraph.setEdge(edge.source, edge.target);
+    });
+
+    // Calculate layout
+    dagre.layout(dagreGraph);
+
+    // Update node positions
+    const layoutedNodes = nodes.map((node) => {
+      const nodeWithPosition = dagreGraph.node(node.id);
+      const width = node.width || DEFAULT_NODE_WIDTH;
+      const height = node.height || DEFAULT_NODE_HEIGHT;
+      
+      if (nodeWithPosition) {
+        return {
+          ...node,
+          width,
+          height,
+          position: {
+            x: nodeWithPosition.x - width / 2,
+            y: nodeWithPosition.y - height / 2,
+          },
+        };
+      }
+      return {
+        ...node,
+        width,
+        height,
+        position: node.position || { x: 0, y: 0 },
+      };
+    });
+
+    // Update edges with proper styling and markers
+    const layoutedEdges = edges.map((edge) => ({
+      ...edge,
+      type: 'smoothstep',
+      style: {
+        stroke: '#4b5563',
+        strokeWidth: 2,
+      },
+      animated: false,
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        width: 20,
+        height: 20,
+        color: '#4b5563',
+      },
+    }));
+
+    return { nodes: layoutedNodes, edges: layoutedEdges };
+  };
+
+  // Handle layout - apply Dagre layout based on direction
   const handleLayout = (direction: 'horizontal' | 'vertical' | 'tree') => {
     if (!selectedMindMap) return;
 
-    const layoutDirection = direction === 'horizontal' ? 'LR' : 'TB';
-    const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(
+    const { nodes: layoutedNodes, edges: layoutedEdges } = applyDagreLayout(
       selectedMindMap.nodes,
       selectedMindMap.edges,
-      layoutDirection
+      direction
     );
 
     setSelectedMindMap({
@@ -419,7 +827,9 @@ export function MindMaps() {
       updatedAt: new Date().toISOString(),
     });
 
-    toast.success('Layout applied');
+    const directionName = direction === 'horizontal' ? 'Horizontal' : 
+                         direction === 'vertical' ? 'Vertical' : 'Tree';
+    toast.success(`${directionName} layout applied`);
   };
 
   // Create custom node
@@ -433,8 +843,8 @@ export function MindMaps() {
       id: `node-${Date.now()}`,
       type: 'custom',
       position: {
-        x: Math.random() * 400 + 100,
-        y: Math.random() * 400 + 100,
+        x: 0, // Will be positioned by layout algorithm
+        y: 0,
       },
       data: {
         label: newCustomNode.label,
@@ -445,9 +855,18 @@ export function MindMaps() {
       },
     };
 
+    const updatedNodes = [...selectedMindMap.nodes, customNode];
+    // Auto-apply radial layout when custom node is added
+    const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(
+      updatedNodes,
+      selectedMindMap.edges,
+      'TB'
+    );
+
     setSelectedMindMap({
       ...selectedMindMap,
-      nodes: [...selectedMindMap.nodes, customNode],
+      nodes: layoutedNodes,
+      edges: layoutedEdges,
       updatedAt: new Date().toISOString(),
     });
 
@@ -467,14 +886,33 @@ export function MindMaps() {
   const handleNodesChange = useCallback(
     (updatedNodes: Node[]) => {
       if (selectedMindMap) {
-        setSelectedMindMap({
+        const updated = {
           ...selectedMindMap,
           nodes: updatedNodes,
           updatedAt: new Date().toISOString(),
-        });
+        };
+        setSelectedMindMap(updated);
+        // Auto-save when in hierarchical view (debounced)
+        if (view === 'hierarchical') {
+          if (autoSaveTimeoutRef.current) {
+            clearTimeout(autoSaveTimeoutRef.current);
+          }
+          autoSaveTimeoutRef.current = setTimeout(async () => {
+            try {
+              await mindMapAPI.updateMindMap(updated.id, {
+                nodes: updated.nodes,
+                edges: updated.edges
+              });
+              const updatedMindMaps = mindMaps.map((m) => m.id === updated.id ? updated : m);
+              setMindMaps(updatedMindMaps);
+            } catch (error) {
+              console.error('Auto-save failed:', error);
+            }
+          }, 1000);
+        }
       }
     },
-    [selectedMindMap]
+    [selectedMindMap, view, mindMaps]
   );
 
   // Handle edge changes
@@ -535,25 +973,6 @@ export function MindMaps() {
     }
   };
 
-  // Export
-  const handleExport = (format: 'png' | 'json') => {
-    if (!selectedMindMap) return;
-
-    if (format === 'json') {
-      const dataStr = JSON.stringify(selectedMindMap, null, 2);
-      const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(dataStr);
-      const exportFileDefaultName = `${selectedMindMap.title.replace(/\s+/g, '_')}.json`;
-
-      const linkElement = document.createElement('a');
-      linkElement.setAttribute('href', dataUri);
-      linkElement.setAttribute('download', exportFileDefaultName);
-      linkElement.click();
-
-      toast.success('Exported as JSON');
-    } else {
-      toast.info('PNG export coming soon!');
-    }
-  };
 
   // AI Generate
   const handleAIGenerate = () => {
@@ -586,8 +1005,24 @@ export function MindMaps() {
         metadata: { aiGenerated: true, topic: aiGenerateForm.topic },
       });
 
-      setMindMaps([...mindMaps, mindMap]);
-      setSelectedMindMap(mindMap);
+      // Apply radial layout to generated mindmap
+      if (mindMap.nodes.length > 0) {
+        const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(
+          mindMap.nodes,
+          mindMap.edges,
+          'TB'
+        );
+        const layoutedMindMap = {
+          ...mindMap,
+          nodes: layoutedNodes,
+          edges: layoutedEdges,
+        };
+        setMindMaps([...mindMaps, layoutedMindMap]);
+        setSelectedMindMap(layoutedMindMap);
+      } else {
+        setMindMaps([...mindMaps, mindMap]);
+        setSelectedMindMap(mindMap);
+      }
       setView('canvas');
       
       // Reset form
@@ -647,10 +1082,10 @@ export function MindMaps() {
         </div>
       )}
 
-      {/* View Toggle */}
-      <Tabs value={view} onValueChange={(v: string) => setView(v as 'list' | 'canvas')}>
-        {view === 'canvas' ? (
-          /* Canvas View Header */
+      {/* View Toggle - Only show when mindmap is opened */}
+      <Tabs value={view} onValueChange={(v: string) => setView(v as 'list' | 'canvas' | 'hierarchical')}>
+        {view === 'canvas' || view === 'hierarchical' ? (
+          /* Canvas/Hierarchical View Header */
           <div className="flex items-center gap-4 pb-2">
             <Button 
               variant="ghost" 
@@ -666,20 +1101,30 @@ export function MindMaps() {
                 <h2 className="text-lg font-semibold">{selectedMindMap.title}</h2>
               </div>
             )}
+            {selectedMindMap && (
+              <div className="flex gap-2">
+                <Button
+                  variant={view === 'hierarchical' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setView('hierarchical')}
+                  className="gap-2"
+                >
+                  <Grid3x3 className="w-4 h-4" />
+                  Step View
+                </Button>
+                <Button
+                  variant={view === 'canvas' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setView('canvas')}
+                  className="gap-2"
+                >
+                  <Network className="w-4 h-4" />
+                  Canvas View
+                </Button>
+              </div>
+            )}
           </div>
-        ) : (
-          /* List View Tabs */
-          <TabsList>
-            <TabsTrigger value="list" className="gap-2">
-              <Grid3x3 className="w-4 h-4" />
-              Grid View
-            </TabsTrigger>
-            <TabsTrigger value="canvas" className="gap-2" disabled={!selectedMindMap}>
-              <Network className="w-4 h-4" />
-              Canvas View
-            </TabsTrigger>
-          </TabsList>
-        )}
+        ) : null}
 
         {/* List View */}
         <TabsContent value="list" className="mt-6">
@@ -880,31 +1325,49 @@ export function MindMaps() {
           )}
         </TabsContent>
 
+        {/* Hierarchical View */}
+        <TabsContent value="hierarchical" className="mt-0 -mx-6 -mb-6">
+          {selectedMindMap && (
+            <div className="h-[calc(100vh-120px)] border-t border-border overflow-hidden bg-background">
+              <div className="h-full">
+                <MindMapHierarchicalView
+                  nodes={selectedMindMap.nodes}
+                  edges={selectedMindMap.edges}
+                  onNodesChange={handleNodesChange}
+                  onEdgesChange={handleEdgesChange}
+                  editable={true}
+                />
+              </div>
+            </div>
+          )}
+        </TabsContent>
+
         {/* Canvas View */}
         <TabsContent value="canvas" className="mt-0 -mx-6 -mb-6">
           {selectedMindMap && (
-            <ReactFlowProvider>
-              <div className="h-[calc(100vh-120px)] border-t border-border overflow-hidden bg-background">
-                <MindMapToolbar
-                  onAddNode={handleAddNode}
-                  onLayout={handleLayout}
-                  onExport={handleExport}
-                  onAIGenerate={handleAIGenerate}
-                  onSave={handleSaveMindMap}
-                  canSave={true}
+            <div className="h-[calc(100vh-120px)] border-t border-border overflow-hidden bg-background">
+              <MindMapToolbar
+                onAddNode={handleAddNode}
+                onLayout={handleLayout}
+                onZoomIn={zoomControls?.zoomIn}
+                onZoomOut={zoomControls?.zoomOut}
+                onFitView={zoomControls?.fitView}
+                onAIGenerate={handleAIGenerate}
+                onSave={handleSaveMindMap}
+                canSave={true}
+              />
+              <div ref={canvasRef} className="h-[calc(100%-48px)]">
+                <MindMapCanvas
+                  initialNodes={selectedMindMap.nodes}
+                  initialEdges={selectedMindMap.edges}
+                  onNodesChange={handleNodesChange}
+                  onEdgesChange={handleEdgesChange}
+                  onNodeDoubleClick={handleNodeDoubleClick}
+                  editable={true}
+                  onZoomControlsReady={setZoomControls}
                 />
-                <div ref={canvasRef} className="h-[calc(100%-48px)]">
-                  <MindMapCanvas
-                    initialNodes={selectedMindMap.nodes}
-                    initialEdges={selectedMindMap.edges}
-                    onNodesChange={handleNodesChange}
-                    onEdgesChange={handleEdgesChange}
-                    onNodeDoubleClick={handleNodeDoubleClick}
-                    editable={true}
-                  />
-                </div>
               </div>
-            </ReactFlowProvider>
+            </div>
           )}
         </TabsContent>
       </Tabs>

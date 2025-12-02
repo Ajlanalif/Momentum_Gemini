@@ -108,6 +108,7 @@ class ChatRequest(BaseModel):
     message: str
     conversation_history: Optional[List[dict]] = []
     structured_context: Optional[str] = None
+    context_type: Optional[str] = None  # e.g., 'mindmap_generation', 'skill_mindmap'
 
 class ChatAction(BaseModel):
     type: str  # "update_user", "add_course", "add_skill", etc.

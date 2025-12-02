@@ -47,8 +47,12 @@ async def chat(req: ChatRequest):
         # Determine optimal k based on query complexity (prevents overcontext for simple queries)
         optimal_k = determine_optimal_k(req.message)
         
-        # Determine relevant context types based on query (prevents retrieving irrelevant types)
-        allowed_types = determine_context_types(req.message)
+        # Determine relevant context types based on query or context_type (prevents retrieving irrelevant types)
+        if req.context_type == 'mindmap_generation' or req.context_type == 'skill_mindmap':
+            # For mindmap generation, include skills, habits, and learning patterns
+            allowed_types = ["context", "onboarding", "chat"]
+        else:
+            allowed_types = determine_context_types(req.message)
         
         # Retrieve context with anti-overfitting measures:
         # - Similarity threshold (min_similarity=0.65) - only relevant docs

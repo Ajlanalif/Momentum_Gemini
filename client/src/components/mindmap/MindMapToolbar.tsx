@@ -1,4 +1,4 @@
-import { Plus, Download, Layout, ZoomIn, ZoomOut, Maximize2, Sparkles, Save } from 'lucide-react';
+import { Plus, Layout, ZoomIn, ZoomOut, Maximize2, Sparkles, Save } from 'lucide-react';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -15,7 +15,6 @@ interface MindMapToolbarProps {
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onFitView?: () => void;
-  onExport?: (format: 'png' | 'json') => void;
   onAIGenerate?: () => void;
   onSave?: () => void;
   canSave?: boolean;
@@ -28,7 +27,6 @@ export function MindMapToolbar({
   onZoomIn,
   onZoomOut,
   onFitView,
-  onExport,
   onAIGenerate,
   onSave,
   canSave = false,
@@ -136,25 +134,6 @@ export function MindMapToolbar({
 
       {/* Spacer */}
       <div className="flex-1" />
-
-      {/* Export Options */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="gap-2">
-            <Download className="w-4 h-4" />
-            Export
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => onExport?.('png')}>
-            Export as PNG
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => onExport?.('json')}>
-            Export as JSON
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
 
       {/* Save Button */}
       {canSave && (
