@@ -120,8 +120,6 @@ app.use(helmet({
 const baseHost = process.env.BASE_HOST || 'http://localhost:3000';
 
 // CORS configuration - normalize URL by removing trailing slashes
-// Base host for frontend, configurable via .env (BASE_HOST)
-const baseHost = process.env.BASE_HOST || 'http://localhost:5173';
 const normalizeUrl = (url: string | undefined): string => {
   if (!url) return baseHost;
   return url.replace(/\/+$/, ''); // Remove trailing slashes
