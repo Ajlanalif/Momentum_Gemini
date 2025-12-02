@@ -86,7 +86,7 @@ export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, 
     { id: 'logout', label: 'Logout', icon: LogOut },
   ];
 
-  const sidebarWidth = isCollapsed ? 'w-16' : 'w-64';
+  const sidebarWidth = isCollapsed ? 'w-16' : 'w-52';
 
   return (
     <>
@@ -133,24 +133,24 @@ export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, 
               <img 
                 src="/text.svg" 
                 alt="Momentum Logo" 
-                className="h-10 w-auto object-contain transition-all dark:brightness-0 dark:invert" 
+                className="h-8 w-auto object-contain transition-all dark:brightness-0 dark:invert" 
               />
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1">
                 {/* Mobile Close Button */}
                 <button
                   onClick={onMobileToggle}
-                  className="p-1.5 rounded-lg hover:bg-sidebar-accent/50 transition-colors md:hidden"
+                  className="p-1 rounded-lg hover:bg-sidebar-accent/50 transition-colors md:hidden"
                   aria-label="Close sidebar"
                 >
-                  <X className="w-5 h-5 text-sidebar-foreground" />
+                  <X className="w-4 h-4 text-sidebar-foreground" />
                 </button>
                 {/* Desktop Collapse Toggle */}
                 <button
                   onClick={toggleCollapse}
-                  className="p-1.5 rounded-lg hover:bg-sidebar-accent/50 transition-colors hidden md:flex"
+                  className="p-1 rounded-lg hover:bg-sidebar-accent/50 transition-colors hidden md:flex"
                   aria-label="Collapse sidebar"
                 >
-                  <ChevronLeft className="w-5 h-5 text-sidebar-foreground" />
+                  <ChevronLeft className="w-4 h-4 text-sidebar-foreground" />
                 </button>
               </div>
             </>
@@ -158,8 +158,8 @@ export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, 
         </div>
 
       {/* Menu Items */}
-      <nav className="flex-1 p-4 overflow-y-auto">
-        <div className="space-y-2">
+      <nav className="flex-1 px-3 py-2 overflow-y-auto">
+        <div className="space-y-1">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
@@ -171,7 +171,7 @@ export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, 
                   onMobileToggle?.();
                 }}
                 className={cn(
-                  "w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 group",
+                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group",
                   isActive 
                     ? "shadow-md" 
                     : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
@@ -216,8 +216,8 @@ export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, 
       </nav>
 
       {/* Footer */}
-      <div className="p-4 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_-2px_8px_rgba(0,0,0,0.2)]">
-        <div className="space-y-2">
+      <div className="px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_-2px_8px_rgba(0,0,0,0.2)]">
+        <div className="space-y-1">
           {footerItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -228,7 +228,7 @@ export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, 
                   onMobileToggle?.();
                 }}
                 className={cn(
-                  "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-primary transition-all duration-200 group",
+                  "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-primary transition-all duration-200 group",
                   isCollapsed && "justify-center"
                 )}
                 title={isCollapsed ? item.label : undefined}

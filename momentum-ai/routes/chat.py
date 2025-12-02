@@ -11,6 +11,14 @@ from ai_client import call_gemini_generate, gemini_embedding
 from utils import retrieve_user_context, determine_optimal_k, determine_context_types, summarize_long_context, filter_syllabus_by_chapters
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 
+# Import sentiment analysis for mood detection
+try:
+    from sentiment import validate_and_correct_mood, analyze_mood
+    HAS_SENTIMENT = True
+except ImportError:
+    HAS_SENTIMENT = False
+    print("Warning: sentiment module not available. Mood detection will rely on AI only.")
+
 # Try to import dateutil, fallback to manual parsing
 try:
     from dateutil import parser as date_parser
@@ -251,9 +259,10 @@ ACTIONS (include in Actions: JSON array):
 - update_income: {{"type":"update_income","data":{{"finance_id":"..." OR "description":"..." (find by description if ID not provided),"amount":N,"category":"Salary|Freelance|Gift|Other","description":"...","date":"YYYY-MM-DD"}}}}
 - add_savings_goal: {{"type":"add_savings_goal","data":{{"title":"...","targetAmount":N,"category":"emergency|vacation|education|investment|other","dueDate":"YYYY-MM-DD","description":"...","priority":"high|medium|low"}}}}
 - update_savings_goal: {{"type":"update_savings_goal","data":{{"goal_id":"...","title":"...","targetAmount":N,"currentAmount":N,"dueDate":"YYYY-MM-DD","status":"active|completed|cancelled"}}}}
+- set_monthly_budget: {{"type":"set_monthly_budget","data":{{"category":"Food|Transport|Entertainment|Shopping|Bills|Education|Health|Savings|Other|Total","targetAmount":N,"month":1-12 (optional, default current month),"year":YYYY (optional, default current year)}}}}
 - delete_finance: {{"type":"delete_finance","data":{{"finance_id":"..." OR "description":"..." (find by description if ID not provided)}}}}
-- add_journal: {{"type":"add_journal","data":{{"title":"...","content":"...","mood":"happy|sad|neutral|anxious|excited|tired|energetic","tags":["tag1","tag2"],"date":"YYYY-MM-DD"}}}}
-- update_journal: {{"type":"update_journal","data":{{"journal_id":"...","title":"...","content":"...","mood":"...","tags":["..."]}}}}
+- add_journal: {{"type":"add_journal","data":{{"title":"...","content":"...","mood":"great|good|okay|bad","tags":["tag1","tag2"],"date":"YYYY-MM-DD"}}}}
+- update_journal: {{"type":"update_journal","data":{{"journal_id":"...","title":"...","content":"...","mood":"great|good|okay|bad","tags":["..."]}}}}
 - delete_journal: {{"type":"delete_journal","data":{{"journal_id":"..."}}}}
 - add_lifestyle: {{"type":"add_lifestyle","data":{{"date":"YYYY-MM-DD","sleepHours":N,"exerciseMinutes":N,"waterIntake":N,"mealQuality":"excellent|good|fair|poor","stressLevel":1-10,"notes":"..."}}}}
 - update_lifestyle: {{"type":"update_lifestyle","data":{{"lifestyle_id":"...","sleepHours":N,"exerciseMinutes":N,"waterIntake":N,"mealQuality":"...","stressLevel":N,"notes":"..."}}}}
@@ -393,6 +402,21 @@ JOURNAL & LIFESTYLE RULES:
   * IMPORTANT: If user doesn't specify a date, ALWAYS use today's date ({current_date_iso})
   * Only use a different date if user explicitly mentions it (e.g., "yesterday", "last week", specific date)
   * Current date is {current_date_readable} ({current_day})
+  
+  MOOD DETECTION - CRITICAL RULES:
+  * Mood must be one of: "great", "good", "okay", "bad"
+  * Analyze the SENTIMENT of the user's message to determine mood:
+    - "great": Very positive emotions - amazing, wonderful, excited, thrilled, proud, grateful, love, happy, joyful
+    - "good": Moderately positive - fine, nice, pleasant, content, satisfied, calm, hopeful, productive
+    - "okay": Neutral/mixed - meh, so-so, neutral, indifferent, uncertain, average
+    - "bad": Negative emotions - sad, upset, anxious, worried, stressed, tired, exhausted, angry, frustrated, disappointed, lonely, scared, failed, couldn't
+  * DETECT NEGATIVE SENTIMENT: Words like "sad", "couldn't", "failed", "upset", "bad day", "rough", "hard", "difficult", "stressed", "anxious", "worried" → mood should be "bad"
+  * DETECT POSITIVE SENTIMENT: Words like "happy", "great", "amazing", "wonderful", "excited", "proud", "grateful" → mood should be "great" or "good"
+  * DO NOT default to "good" - analyze the actual sentiment of what the user wrote!
+  * Example: "I am sad for some incident" → mood = "bad" (NOT "good"!)
+  * Example: "I couldn't finish in time" → mood = "bad"
+  * Example: "Had a wonderful day!" → mood = "great"
+  
 - For lifestyle tracking: Extract sleep hours, exercise minutes, water intake, meal quality, stress level, date
   * IMPORTANT: If user doesn't specify a date, ALWAYS use today's date ({current_date_iso})
 - If user asks "How's my mood been?" or "Am I sleeping enough?" → Use analyze_lifestyle (return analysis as text, not action)
@@ -582,6 +606,28 @@ Assistant:"""
                         actions.append(ChatAction(type="update_user", data=action_data))
                         print(f"Extracted name change from message: {action_data}")
                     break
+        
+        # Validate and correct mood for journal actions using sentiment analysis
+        if HAS_SENTIMENT and actions:
+            for action in actions:
+                if action.type in ["add_journal", "update_journal"]:
+                    # Get the content text to analyze
+                    content = action.data.get("content", "")
+                    if not content:
+                        # If no content, use the original user message
+                        content = req.message
+                    
+                    # Get AI-suggested mood
+                    ai_mood = action.data.get("mood")
+                    
+                    # Validate and correct using VADER sentiment analysis
+                    corrected_mood = validate_and_correct_mood(ai_mood, content)
+                    
+                    if corrected_mood != ai_mood:
+                        print(f"Mood corrected: AI suggested '{ai_mood}', sentiment analysis detected '{corrected_mood}' from: {content[:100]}...")
+                    
+                    # Update the action data with corrected mood
+                    action.data["mood"] = corrected_mood
         
         # Store conversation in ChromaDB for future context
         conversation_text = f"User: {req.message}\nAssistant: {response_text}"

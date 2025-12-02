@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap, BookOpen, Target, Wallet, ChevronRight, ChevronLeft, CheckCircle2 } from 'lucide-react';
+import { GraduationCap, BookOpen, Target, Wallet, ChevronRight, ChevronLeft, CheckCircle2, Sparkles, FastForward, MessageCircle } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -25,6 +25,7 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [quickStartMode, setQuickStartMode] = useState(false);
   const totalSteps = 5;
 
   // Form data
@@ -87,6 +88,44 @@ export function OnboardingPage() {
     if (currentStep > 1) {
       setCurrentStep(currentStep - 1);
     }
+  };
+
+  const handleQuickStart = async () => {
+    // Enable quick start mode - only required fields, skip optional ones
+    if (!quickStartMode) {
+      // First click: Enable quick start mode (hides optional fields)
+      setQuickStartMode(true);
+      // Clear all optional data
+      setFormData(prev => ({
+        ...prev,
+        // Clear optional education fields
+        department: '',
+        semester: '',
+        researchArea: '',
+        board: '',
+        medium: '',
+        expectedGraduation: '',
+        // Clear all optional sections
+        subjects: [],
+        courses: [],
+        skills: [],
+        monthlyBudget: ''
+      }));
+      toast.info('Quick Start mode enabled! Only required fields shown. Click again to complete setup.');
+      return;
+    }
+    
+    // Second click (or if already in quick start mode): Submit directly
+    if (isStepValid()) {
+      await handleSubmit();
+    } else {
+      toast.error('Please complete the required fields first.');
+    }
+  };
+
+  const handleSkipToReview = () => {
+    setCurrentStep(5);
+    toast.info('💡 You can add this later by chatting with Momentum AI');
   };
 
   const addCourse = () => {
@@ -306,21 +345,23 @@ export function OnboardingPage() {
                     </Select>
                   </div>
                 )}
-                <div>
-                  <Label htmlFor="medium" className="text-base font-semibold text-foreground mb-2 block">Medium (Optional)</Label>
-                  <Select
-                    value={formData.medium}
-                    onValueChange={(value) => setFormData({ ...formData, medium: value })}
-                  >
-                    <SelectTrigger className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50">
-                      <SelectValue placeholder="Select medium" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="bangla">Bangla (বাংলা)</SelectItem>
-                      <SelectItem value="english">English</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                {!quickStartMode && (
+                  <div>
+                    <Label htmlFor="medium" className="text-base font-semibold text-foreground mb-2 block">Medium (Optional)</Label>
+                    <Select
+                      value={formData.medium}
+                      onValueChange={(value) => setFormData({ ...formData, medium: value })}
+                    >
+                      <SelectTrigger className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50">
+                        <SelectValue placeholder="Select medium" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="bangla">Bangla (বাংলা)</SelectItem>
+                        <SelectItem value="english">English</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </>
             )}
 
@@ -357,21 +398,23 @@ export function OnboardingPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div>
-                  <Label htmlFor="medium" className="text-base font-semibold text-foreground mb-2 block">Medium (Optional)</Label>
-                  <Select
-                    value={formData.medium}
-                    onValueChange={(value) => setFormData({ ...formData, medium: value })}
-                  >
-                    <SelectTrigger className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50">
-                      <SelectValue placeholder="Select medium" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="bangla">Bangla (বাংলা)</SelectItem>
-                      <SelectItem value="english">English</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                {!quickStartMode && (
+                  <div>
+                    <Label htmlFor="medium" className="text-base font-semibold text-foreground mb-2 block">Medium (Optional)</Label>
+                    <Select
+                      value={formData.medium}
+                      onValueChange={(value) => setFormData({ ...formData, medium: value })}
+                    >
+                      <SelectTrigger className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50">
+                        <SelectValue placeholder="Select medium" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="bangla">Bangla (বাংলা)</SelectItem>
+                        <SelectItem value="english">English</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </>
             )}
 
@@ -404,26 +447,30 @@ export function OnboardingPage() {
                     required
                   />
                 </div>
-                <div>
-                  <Label htmlFor="department" className="text-base font-semibold text-foreground mb-2 block">Department (Optional)</Label>
-                  <Input
-                    id="department"
-                    placeholder="e.g., CSE Department"
-                    value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="semester" className="text-base font-semibold text-foreground mb-2 block">Semester (Optional)</Label>
-                  <Input
-                    id="semester"
-                    placeholder="e.g., Fall 2024"
-                    value={formData.semester}
-                    onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
-                    className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
-                  />
-                </div>
+                {!quickStartMode && (
+                  <>
+                    <div>
+                      <Label htmlFor="department" className="text-base font-semibold text-foreground mb-2 block">Department (Optional)</Label>
+                      <Input
+                        id="department"
+                        placeholder="e.g., CSE Department"
+                        value={formData.department}
+                        onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                        className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="semester" className="text-base font-semibold text-foreground mb-2 block">Semester (Optional)</Label>
+                      <Input
+                        id="semester"
+                        placeholder="e.g., Fall 2024"
+                        value={formData.semester}
+                        onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
+                        className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
+                      />
+                    </div>
+                  </>
+                )}
               </>
             )}
 
@@ -455,16 +502,18 @@ export function OnboardingPage() {
                     required
                   />
                 </div>
-                <div>
-                  <Label htmlFor="researchArea" className="text-base font-semibold text-foreground mb-2 block">Research Area (Optional)</Label>
-                  <Input
-                    id="researchArea"
-                    placeholder="e.g., Machine Learning"
-                    value={formData.researchArea}
-                    onChange={(e) => setFormData({ ...formData, researchArea: e.target.value })}
-                    className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
-                  />
-                </div>
+                {!quickStartMode && (
+                  <div>
+                    <Label htmlFor="researchArea" className="text-base font-semibold text-foreground mb-2 block">Research Area (Optional)</Label>
+                    <Input
+                      id="researchArea"
+                      placeholder="e.g., Machine Learning"
+                      value={formData.researchArea}
+                      onChange={(e) => setFormData({ ...formData, researchArea: e.target.value })}
+                      className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
+                    />
+                  </div>
+                )}
               </>
             )}
 
@@ -480,7 +529,7 @@ export function OnboardingPage() {
               />
             </div>
 
-            {(formData.educationLevel === 'school' || formData.educationLevel === 'college') && (
+            {!quickStartMode && (formData.educationLevel === 'school' || formData.educationLevel === 'college') && (
               <div>
                 <Label htmlFor="board" className="text-base font-semibold text-foreground mb-2 block">Board (Optional)</Label>
                 <Input
@@ -493,16 +542,28 @@ export function OnboardingPage() {
               </div>
             )}
 
-            <div>
-              <Label htmlFor="expectedGraduation" className="text-base font-semibold text-foreground mb-2 block">Expected Graduation Date (Optional)</Label>
-              <Input
-                id="expectedGraduation"
-                type="date"
-                value={formData.expectedGraduation}
-                onChange={(e) => setFormData({ ...formData, expectedGraduation: e.target.value })}
-                className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
-              />
-            </div>
+            {!quickStartMode && (
+              <div>
+                <Label htmlFor="expectedGraduation" className="text-base font-semibold text-foreground mb-2 block">Expected Graduation Date (Optional)</Label>
+                <Input
+                  id="expectedGraduation"
+                  type="date"
+                  value={formData.expectedGraduation}
+                  onChange={(e) => setFormData({ ...formData, expectedGraduation: e.target.value })}
+                  className="h-11 border-border bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary/50"
+                />
+              </div>
+            )}
+
+            {/* Quick Start Mode Info */}
+            {quickStartMode && (
+              <Card className="p-4 border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/30">
+                <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-300">
+                  <Sparkles className="w-4 h-4 flex-shrink-0" />
+                  <span>You can add additional information from AI chat</span>
+                </div>
+              </Card>
+            )}
           </div>
         );
 
@@ -511,7 +572,26 @@ export function OnboardingPage() {
         if (formData.educationLevel === 'school' || formData.educationLevel === 'college') {
           return (
             <div className="space-y-6">
-              <p className="text-muted-foreground">Add your subjects (optional)</p>
+              <div className="flex items-center justify-between">
+                <p className="text-muted-foreground">Add your subjects (optional)</p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleSkipToReview}
+                  className="text-primary hover:text-primary/80 hover:bg-primary/10"
+                >
+                  <MessageCircle className="w-4 h-4 mr-2" />
+                  Skip & Add Later with AI
+                </Button>
+              </div>
+
+              {/* AI Helper Message */}
+              <Card className="p-3 border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30">
+                <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300">
+                  <Sparkles className="w-4 h-4 flex-shrink-0" />
+                  <span>You can add subjects anytime by chatting with Momentum AI: "Add Physics to my subjects"</span>
+                </div>
+              </Card>
               
               <div className="max-h-[400px] overflow-y-auto space-y-4 pr-2">
                 {formData.subjects.length === 0 ? (
@@ -572,7 +652,26 @@ export function OnboardingPage() {
           // University/Graduate - show courses
           return (
             <div className="space-y-6">
-              <p className="text-muted-foreground">Add your courses (optional)</p>
+              <div className="flex items-center justify-between">
+                <p className="text-muted-foreground">Add your courses (optional)</p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleSkipToReview}
+                  className="text-primary hover:text-primary/80 hover:bg-primary/10"
+                >
+                  <MessageCircle className="w-4 h-4 mr-2" />
+                  Skip & Add Later with AI
+                </Button>
+              </div>
+
+              {/* AI Helper Message */}
+              <Card className="p-3 border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30">
+                <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300">
+                  <Sparkles className="w-4 h-4 flex-shrink-0" />
+                  <span>You can add courses anytime by chatting with Momentum AI: "Add Data Structures (CS201) to my courses"</span>
+                </div>
+              </Card>
               
               <div className="max-h-[400px] overflow-y-auto space-y-4 pr-2">
                 {formData.courses.length === 0 ? (
@@ -652,7 +751,26 @@ export function OnboardingPage() {
       case 3:
         return (
           <div className="space-y-6">
-            <p className="text-muted-foreground">Add skills you want to develop (optional)</p>
+            <div className="flex items-center justify-between">
+              <p className="text-muted-foreground">Add skills you want to develop (optional)</p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleSkipToReview}
+                className="text-primary hover:text-primary/80 hover:bg-primary/10"
+              >
+                <MessageCircle className="w-4 h-4 mr-2" />
+                Skip & Add Later with AI
+              </Button>
+            </div>
+
+            {/* AI Helper Message */}
+            <Card className="p-3 border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30">
+              <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300">
+                <Sparkles className="w-4 h-4 flex-shrink-0" />
+                <span>You can add skills anytime by chatting with Momentum AI: "I want to learn Web Development"</span>
+              </div>
+            </Card>
             
             <div className="max-h-[400px] overflow-y-auto space-y-4 pr-2">
               {formData.skills.length === 0 ? (
@@ -744,7 +862,26 @@ export function OnboardingPage() {
       case 4:
         return (
           <div className="space-y-6">
-            <p className="text-muted-foreground text-base">Set up your financial baseline (optional)</p>
+            <div className="flex items-center justify-between">
+              <p className="text-muted-foreground text-base">Set up your financial baseline (optional)</p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleSkipToReview}
+                className="text-primary hover:text-primary/80 hover:bg-primary/10"
+              >
+                <MessageCircle className="w-4 h-4 mr-2" />
+                Skip & Add Later with AI
+              </Button>
+            </div>
+
+            {/* AI Helper Message */}
+            <Card className="p-3 border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30">
+              <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300">
+                <Sparkles className="w-4 h-4 flex-shrink-0" />
+                <span>You can set your budget anytime by chatting with Momentum AI: "Set my monthly budget to 5000"</span>
+              </div>
+            </Card>
             
             <div>
               <Label htmlFor="monthly-budget" className="text-base font-semibold text-foreground mb-2 block">Monthly Budget</Label>
@@ -764,6 +901,12 @@ export function OnboardingPage() {
         );
 
       case 5:
+        const hasOptionalData = formData.subjects.length > 0 || formData.courses.length > 0 || formData.skills.length > 0 || formData.monthlyBudget;
+        const skippedSections = [];
+        if (formData.subjects.length === 0 && formData.courses.length === 0) skippedSections.push('courses/subjects');
+        if (formData.skills.length === 0) skippedSections.push('skills');
+        if (!formData.monthlyBudget) skippedSections.push('budget');
+
         return (
           <div className="space-y-6">
             <div className="flex items-center gap-3 mb-6">
@@ -772,6 +915,23 @@ export function OnboardingPage() {
               </div>
               <h3 className="text-2xl font-bold text-foreground">Review Your Information</h3>
             </div>
+
+            {/* Skipped Sections Notice */}
+            {skippedSections.length > 0 && (
+              <Card className="p-4 border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30">
+                <div className="flex items-start gap-3">
+                  <MessageCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-amber-700 dark:text-amber-300 mb-1">
+                      Some optional sections were skipped
+                    </p>
+                    <p className="text-sm text-amber-600 dark:text-amber-400">
+                      You can add {skippedSections.join(', ')} anytime by chatting with Momentum AI after setup.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            )}
 
             <div className="space-y-4">
               <Card className="p-6 border-border bg-card shadow-md hover:shadow-lg transition-shadow">
@@ -925,24 +1085,45 @@ export function OnboardingPage() {
               Back
             </Button>
 
-            {currentStep < totalSteps ? (
-              <Button
-                onClick={handleNext}
-                disabled={!isStepValid()}
-                className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all"
-              >
-                Next
-                <ChevronRight className="w-4 h-4 ml-2" />
-              </Button>
-            ) : (
-              <Button
-                onClick={handleSubmit}
-                disabled={loading || !isStepValid()}
-                className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all"
-              >
-                {loading ? 'Completing...' : 'Complete Setup'}
-              </Button>
-            )}
+            <div className="flex items-center gap-3">
+              {/* Quick Start Button - always visible on Step 1 */}
+              {currentStep === 1 && (
+                <Button
+                  variant={quickStartMode ? "default" : "outline"}
+                  onClick={handleQuickStart}
+                  disabled={quickStartMode && !isStepValid()}
+                  className={quickStartMode 
+                    ? "h-11 px-6 bg-green-600 hover:bg-green-700 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    : "h-11 px-6 border-primary/50 text-primary hover:bg-primary/10 hover:border-primary transition-all"
+                  }
+                >
+                  <FastForward className="w-4 h-4 mr-2" />
+                  {quickStartMode ? 'Complete Setup' : 'Quick Start'}
+                </Button>
+              )}
+
+              {/* Hide Next button when in Quick Start mode on Step 1 */}
+              {!(currentStep === 1 && quickStartMode) && currentStep < totalSteps && (
+                <Button
+                  onClick={handleNext}
+                  disabled={!isStepValid()}
+                  className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all"
+                >
+                  Next
+                  <ChevronRight className="w-4 h-4 ml-2" />
+                </Button>
+              )}
+
+              {currentStep === totalSteps && (
+                <Button
+                  onClick={handleSubmit}
+                  disabled={loading || !isStepValid()}
+                  className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all"
+                >
+                  {loading ? 'Completing...' : 'Complete Setup'}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </Card>

@@ -1,8 +1,11 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { chatAI } from '../services/ai.service';
 
 const prisma = new PrismaClient();
+
+// Type for Prisma transaction client
+type TransactionClient = Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>;
 
 export const chat = async (req: Request, res: Response) => {
   try {
@@ -725,7 +728,7 @@ export const chat = async (req: Request, res: Response) => {
             if (existingSkill) {
               console.log(`Skill "${action.data.name}" already exists, updating instead of creating duplicate`);
               // Update existing skill with new information
-              const result = await prisma.$transaction(async (tx) => {
+              const result = await prisma.$transaction(async (tx: TransactionClient) => {
                 // Update skill with all extended fields
                 const updatedSkill = await tx.skill.update({
                   where: { id: existingSkill.id },
@@ -816,7 +819,7 @@ export const chat = async (req: Request, res: Response) => {
             } else {
               // Create new skill (doesn't exist yet)
               // Use transaction for better performance and atomicity
-              const result = await prisma.$transaction(async (tx) => {
+              const result = await prisma.$transaction(async (tx: TransactionClient) => {
               // Create skill with all extended fields
               const skill = await tx.skill.create({
                 data: {
@@ -1212,6 +1215,61 @@ export const chat = async (req: Request, res: Response) => {
                 goalId: goal.id,
                 goalTitle: updatedGoal?.title || goal.title,
                 targetAmount: updatedGoal?.targetAmount || action.data.targetAmount
+              } 
+            });
+          } else if (action.type === 'set_monthly_budget') {
+            console.log('Processing set_monthly_budget action:', JSON.stringify(action.data, null, 2));
+            const now = new Date();
+            const month = action.data.month || (now.getMonth() + 1);
+            const year = action.data.year || now.getFullYear();
+            const category = action.data.category || 'Total';
+            const targetAmount = parseFloat(action.data.targetAmount);
+            
+            // Check if budget already exists for this category/month/year
+            const existingBudget = await prisma.monthlyBudget.findFirst({
+              where: {
+                userId,
+                category,
+                month,
+                year
+              }
+            });
+            
+            let budget;
+            if (existingBudget) {
+              // Update existing budget
+              budget = await prisma.monthlyBudget.update({
+                where: { id: existingBudget.id },
+                data: { targetAmount }
+              });
+              console.log('Monthly budget updated via AI:', category, targetAmount);
+            } else {
+              // Create new budget
+              budget = await prisma.monthlyBudget.create({
+                data: {
+                  userId,
+                  title: `${category || 'General'} Budget - ${month}/${year}`,
+                  category,
+                  targetAmount,
+                  currentAmount: 0,
+                  month,
+                  year,
+                  status: 'active'
+                }
+              });
+              console.log('Monthly budget created via AI:', category, targetAmount);
+            }
+            
+            actionResults.push({ 
+              type: action.type, 
+              success: true, 
+              data: { 
+                budgetId: budget.id,
+                category: budget.category,
+                targetAmount: budget.targetAmount,
+                month: budget.month,
+                year: budget.year,
+                isUpdate: !!existingBudget
               } 
             });
           } else if (action.type === 'delete_finance') {

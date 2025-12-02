@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle2, Wallet, Plus, TrendingUp, BookOpen, Target, Loader2, FileText } from 'lucide-react';
+import { CheckCircle2, Wallet, Plus, TrendingUp, BookOpen, Target, Loader2, FileText, MessageCircle, Sparkles, X } from 'lucide-react';
 import { StatCard } from '../StatCard';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
@@ -52,6 +52,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [isJournalModalOpen, setIsJournalModalOpen] = useState(false);
+  const [showProfileCompletion, setShowProfileCompletion] = useState(true);
   
   // Summary states
   const [summaryType, setSummaryType] = useState<'daily' | 'monthly'>('daily');
@@ -376,19 +377,19 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Greeting */}
-      <div className="mb-6 flex items-start justify-between">
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-foreground text-3xl md:text-4xl font-bold mb-2">
+          <h1 className="text-foreground text-2xl md:text-3xl font-bold">
             {greeting}, {userName} 
-            <span className="ml-2">☀️</span>
+            <span className="ml-1">☀️</span>
           </h1>
-          <p className="text-muted-foreground text-base">Here's what's happening with your student life today</p>
+          <p className="text-muted-foreground text-sm">Here's what's happening with your student life today</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Select value={summaryType} onValueChange={(value: 'daily' | 'monthly') => setSummaryType(value)}>
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="w-[100px] h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -398,9 +399,10 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
           </Select>
           <Button
             variant="outline"
+            size="sm"
             onClick={handleGenerateSummary}
             disabled={generatingSummary}
-            className="gap-2 hover:bg-primary/5 hover:border-primary/50 transition-all"
+            className="gap-1.5 hover:bg-primary/5 hover:border-primary/50 transition-all"
             title={`Generate ${summaryType === 'daily' ? 'Daily' : 'Monthly'} Summary`}
           >
             {generatingSummary ? (
@@ -413,20 +415,47 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
         </div>
       </div>
 
+      {/* Profile Completion Card - Shows when optional data is missing */}
+      {showProfileCompletion && (courses.length === 0 || skills.length === 0 || monthlyBudgets.length === 0) && (
+        <Card className="p-3 border-primary/20 bg-primary/5 relative">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute top-1 right-1 h-6 w-6 text-muted-foreground hover:text-foreground"
+            onClick={() => setShowProfileCompletion(false)}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+          <div className="flex items-center gap-3 pr-6">
+            <Sparkles className="w-5 h-5 text-primary flex-shrink-0" />
+            <span className="text-sm text-muted-foreground">Complete your profile for better recommendations</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate('/assistant')}
+              className="ml-auto border-primary/50 text-primary hover:bg-primary/10 whitespace-nowrap"
+            >
+              <MessageCircle className="w-4 h-4 mr-1.5" />
+              Chat to Complete Profile
+            </Button>
+          </div>
+        </Card>
+      )}
+
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {stats.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
       </div>
 
       {/* Quick Actions */}
-      <Card className="p-6 border-border bg-card shadow-md hover:shadow-lg transition-shadow">
-          <h2 className="text-foreground mb-4 text-xl font-semibold">Quick Actions</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <Card className="p-4 border-border bg-card shadow-sm">
+          <h2 className="text-foreground mb-3 text-lg font-semibold">Quick Actions</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <Button 
               variant="outline" 
-              className="w-full justify-start gap-2 h-12 hover:bg-primary/5 hover:border-primary/50 transition-all"
+              className="w-full justify-start gap-2 h-9 text-sm hover:bg-primary/5 hover:border-primary/50 transition-all"
               onClick={() => setIsTaskModalOpen(true)}
             >
               <Plus className="w-4 h-4" />
@@ -434,7 +463,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </Button>
             <Button 
               variant="outline" 
-              className="w-full justify-start gap-2 h-12 hover:bg-primary/5 hover:border-primary/50 transition-all"
+              className="w-full justify-start gap-2 h-9 text-sm hover:bg-primary/5 hover:border-primary/50 transition-all"
               onClick={() => setIsExpenseModalOpen(true)}
             >
               <Plus className="w-4 h-4" />
@@ -442,53 +471,53 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </Button>
             <Button 
               variant="outline" 
-              className="w-full justify-start gap-2 h-12 hover:bg-primary/5 hover:border-primary/50 transition-all"
+              className="w-full justify-start gap-2 h-9 text-sm hover:bg-primary/5 hover:border-primary/50 transition-all"
               onClick={() => setIsJournalModalOpen(true)}
             >
               <Plus className="w-4 h-4" />
-              New Journal Entry
+              Journal Entry
             </Button>
             <Button 
               variant="outline" 
-              className="w-full justify-start gap-2 h-12 hover:bg-primary/5 hover:border-primary/50 transition-all"
+              className="w-full justify-start gap-2 h-9 text-sm hover:bg-primary/5 hover:border-primary/50 transition-all"
               onClick={() => navigate('/analytics')}
             >
               <TrendingUp className="w-4 h-4" />
-              View Analytics
+              Analytics
             </Button>
           </div>
         </Card>
 
       {/* Upcoming Tasks & Academic Progress */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* Upcoming Tasks */}
-        <Card className="p-6 border-border bg-card shadow-md hover:shadow-lg transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-foreground text-xl font-semibold">Upcoming Tasks</h2>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/planner')} className="hover:text-primary">
+        <Card className="p-4 border-border bg-card shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-foreground text-lg font-semibold">Upcoming Tasks</h2>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/planner')} className="hover:text-primary h-8 text-sm">
               View All
             </Button>
           </div>
           
           {upcomingTasks.length === 0 ? (
-            <div className="py-8 text-center">
-              <p className="text-muted-foreground mb-3 text-sm">No tasks scheduled</p>
-              <Button variant="outline" size="sm" onClick={() => navigate('/planner')} className="hover:bg-primary/5 hover:border-primary/50">
-                <Plus className="w-3 h-3 mr-1.5" />
-                Add Your First Task
+            <div className="py-4 text-center">
+              <p className="text-muted-foreground mb-2 text-sm">No tasks scheduled</p>
+              <Button variant="outline" size="sm" onClick={() => navigate('/planner')} className="hover:bg-primary/5 hover:border-primary/50 h-8">
+                <Plus className="w-3 h-3 mr-1" />
+                Add Task
               </Button>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {upcomingTasks.map((task: any) => (
                 <div 
                   key={task.id} 
-                  className="flex items-center justify-between p-3 bg-accent/50 rounded-lg hover:bg-accent transition-all border border-border/50 cursor-pointer"
+                  className="flex items-center justify-between p-2 bg-accent/50 rounded-md hover:bg-accent transition-all border border-border/50 cursor-pointer"
                   onClick={() => navigate('/planner')}
                 >
                   <div className="flex-1 min-w-0">
                     <p className="text-foreground text-sm font-medium truncate">{task.title}</p>
-                    <div className="flex items-center gap-2 mt-1">
+                    <div className="flex items-center gap-2">
                       {task.dueDate && (
                         <span className="text-muted-foreground text-xs">
                           {new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
@@ -511,7 +540,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
                   variant="ghost" 
                   size="sm" 
                   onClick={() => navigate('/planner')} 
-                  className="w-full mt-2 text-primary hover:text-primary hover:bg-primary/5"
+                  className="w-full mt-1 text-primary hover:text-primary hover:bg-primary/5 h-8"
                 >
                   View All Tasks ({tasks.filter(t => t.status !== 'completed' && t.status !== 'done').length})
                 </Button>
@@ -521,33 +550,33 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
         </Card>
 
         {/* Academic Progress */}
-        <Card className="p-6 border-border bg-card shadow-md hover:shadow-lg transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-foreground text-xl font-semibold">Academic Progress</h2>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/academics')} className="hover:text-primary">
+        <Card className="p-4 border-border bg-card shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-foreground text-lg font-semibold">Academic Progress</h2>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/academics')} className="hover:text-primary h-8 text-sm">
               View All
             </Button>
           </div>
           
           {courses.length === 0 ? (
-            <div className="py-8 text-center">
-              <p className="text-muted-foreground mb-3 text-sm">No courses tracked yet</p>
-              <Button variant="outline" size="sm" onClick={() => navigate('/academics')} className="hover:bg-primary/5 hover:border-primary/50">
-                <Plus className="w-3 h-3 mr-1.5" />
+            <div className="py-4 text-center">
+              <p className="text-muted-foreground mb-2 text-sm">No courses tracked yet</p>
+              <Button variant="outline" size="sm" onClick={() => navigate('/academics')} className="hover:bg-primary/5 hover:border-primary/50 h-8">
+                <Plus className="w-3 h-3 mr-1" />
                 Add Course
               </Button>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {courses.slice(0, 4).map((course: any) => (
                 <div key={course.id}>
-                  <div className="flex items-center justify-between text-sm mb-2">
-                    <span className="text-foreground font-medium">{course.courseName}</span>
-                    <span className="text-muted-foreground font-semibold">{course.progress || 0}%</span>
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="text-foreground font-medium truncate">{course.courseName}</span>
+                    <span className="text-muted-foreground text-xs font-semibold ml-2">{course.progress || 0}%</span>
                   </div>
-                  <div className="w-full bg-muted rounded-full h-2">
+                  <div className="w-full bg-muted rounded-full h-1.5">
                     <div
-                      className="bg-primary h-2 rounded-full transition-all shadow-sm"
+                      className="bg-primary h-1.5 rounded-full transition-all"
                       style={{ width: `${course.progress || 0}%` }}
                     ></div>
                   </div>
