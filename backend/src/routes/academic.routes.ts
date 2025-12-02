@@ -24,14 +24,35 @@ router.use(authenticate);
 // Courses CRUD (replaces academics)
 router.get('/', async (req: AuthRequest, res) => {
   try {
+    // Filter out archived courses by default
     const courses = await prisma.course.findMany({
-      where: { userId: req.userId },
+      where: { 
+        userId: req.userId,
+        isArchived: false
+      },
       include: { assignments: true, exams: true, classSchedule: true },
       orderBy: { createdAt: 'desc' }
     });
     res.json(courses);
   } catch (error) {
     res.status(500).json({ error: 'Error fetching courses' });
+  }
+});
+
+// Get archived courses
+router.get('/archived', async (req: AuthRequest, res) => {
+  try {
+    const courses = await prisma.course.findMany({
+      where: { 
+        userId: req.userId,
+        isArchived: true
+      },
+      include: { assignments: true, exams: true, classSchedule: true },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json(courses);
+  } catch (error) {
+    res.status(500).json({ error: 'Error fetching archived courses' });
   }
 });
 
@@ -50,6 +71,7 @@ router.post('/', async (req: AuthRequest, res) => {
         status: status || 'ongoing',
         progress: progress ? parseInt(progress) : 0,
         attendance: attendance ? parseFloat(attendance) : 0,
+        isArchived: false, // Always start as not archived
       }
     });
     res.status(201).json(course);
@@ -256,26 +278,54 @@ router.put('/:id', async (req: AuthRequest, res) => {
     const existing = await prisma.course.findUnique({ where: { id } });
     if (!existing || existing.userId !== req.userId) return res.status(404).json({ error: 'Course not found' });
 
-    const { courseName, courseCode, description, credits, semester, year, status, progress, attendance, syllabus } = req.body;
+    const { courseName, courseCode, description, credits, semester, year, status, progress, attendance, syllabus, isArchived } = req.body;
+    
+    // Build update data object
+    const updateData: any = {
+      courseName,
+      courseCode: courseCode || null,
+      description: description !== undefined && description !== '' ? description : null,
+      credits: credits ? parseInt(credits) : null,
+      semester: semester || null,
+      year: year ? parseInt(year) : null,
+      status: status !== undefined ? status : existing.status || 'ongoing',
+      progress: progress ? parseInt(progress) : 0,
+      attendance: attendance ? parseFloat(attendance) : 0,
+      syllabus: syllabus !== undefined ? syllabus : null,
+    };
+    
+    // Only update isArchived if explicitly provided
+    if (isArchived !== undefined) {
+      updateData.isArchived = isArchived;
+    }
+    
     const course = await prisma.course.update({ 
       where: { id }, 
-      data: {
-        courseName,
-        courseCode: courseCode || null,
-        description: description !== undefined && description !== '' ? description : null,
-        credits: credits ? parseInt(credits) : null,
-        semester: semester || null,
-        year: year ? parseInt(year) : null,
-        status: status || 'ongoing',
-        progress: progress ? parseInt(progress) : 0,
-        attendance: attendance ? parseFloat(attendance) : 0,
-        syllabus: syllabus !== undefined ? syllabus : null,
-      }
+      data: updateData
     });
     res.json(course);
   } catch (error) {
     console.error('Error updating course:', error);
     res.status(500).json({ error: 'Error updating course' });
+  }
+});
+
+// Archive/Unarchive course endpoint
+router.patch('/:id/archive', async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { isArchived } = req.body;
+    const existing = await prisma.course.findUnique({ where: { id } });
+    if (!existing || existing.userId !== req.userId) return res.status(404).json({ error: 'Course not found' });
+
+    const course = await prisma.course.update({
+      where: { id },
+      data: { isArchived: isArchived !== undefined ? isArchived : true }
+    });
+    res.json(course);
+  } catch (error) {
+    console.error('Error archiving course:', error);
+    res.status(500).json({ error: 'Error archiving course' });
   }
 });
 

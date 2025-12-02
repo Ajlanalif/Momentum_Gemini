@@ -1,4 +1,4 @@
-import { Plus, AlertCircle, Pencil, Trash2, Clock, CheckCircle2 } from 'lucide-react';
+import { Plus, AlertCircle, Pencil, Trash2, Clock, CheckCircle2, Archive, ArchiveRestore } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -18,7 +18,9 @@ export function Academics() {
   const { user: authUser } = useAuth();
   const [user, setUser] = useState<any>(null);
   const [subjects, setSubjects] = useState<any[]>([]);
+  const [archivedSubjects, setArchivedSubjects] = useState<any[]>([]);
   const [upcomingExams, setUpcomingExams] = useState<any[]>([]);
+  const [showArchived, setShowArchived] = useState(false);
 
   // Modal States
   const [courseModalOpen, setCourseModalOpen] = useState(false);
@@ -100,6 +102,15 @@ export function Academics() {
   const loadData = async () => {
     try {
       const courses = await coursesAPI.getAll();
+      let archivedCourses: any[] = [];
+      try {
+        archivedCourses = await coursesAPI.getArchived();
+      } catch (err) {
+        // If archived endpoint doesn't exist yet or returns error, just use empty array
+        console.warn('Could not load archived courses:', err);
+        archivedCourses = [];
+      }
+      
       setSubjects(courses.map((c: any, idx: number) => {
         // Find pending assignments and get earliest due date
         const pendingAssignments = (c.assignments || []).filter((a: any) => 
@@ -125,6 +136,42 @@ export function Academics() {
           progress: c.progress ?? 0,
           grade: c.grade ?? '',
           syllabus: c.syllabus || null, // Include syllabus field
+          color: ['from-blue-500 to-cyan-500','from-violet-500 to-purple-500','from-green-500 to-emerald-500','from-orange-500 to-red-500'][idx % 4],
+          nextClass: c.classSchedule && c.classSchedule.length > 0 ? `${c.classSchedule[0].day} ${c.classSchedule[0].time}` : 'TBD',
+          assignments: c.assignments ? c.assignments.length : 0,
+          classSchedule: c.classSchedule || [],
+          assignmentsList: c.assignments || [],
+          examsList: c.exams || [],
+          nextDueDate: nextDueDate,
+          assignmentProgress: { total, completed, percentage, isCompleted }
+        };
+      }));
+
+      setArchivedSubjects(archivedCourses.map((c: any, idx: number) => {
+        // Find pending assignments and get earliest due date
+        const pendingAssignments = (c.assignments || []).filter((a: any) => 
+          a.status === 'pending' || !a.status
+        );
+        const assignmentsWithDueDate = pendingAssignments.filter((a: any) => a.dueDate);
+        const sortedByDueDate = assignmentsWithDueDate.sort((a: any, b: any) => 
+          new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
+        );
+        const nextDueDate = sortedByDueDate.length > 0 ? sortedByDueDate[0].dueDate : null;
+        
+        // Calculate assignment progress
+        const total = c.assignments?.length || 0;
+        const completed = c.assignments?.filter((a: any) => a.status === 'completed').length || 0;
+        const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+        const isCompleted = total > 0 && completed === total;
+        
+        return {
+          id: c.id,
+          name: c.courseName,
+          code: c.courseCode || '',
+          description: c.description || '',
+          progress: c.progress ?? 0,
+          grade: c.grade ?? '',
+          syllabus: c.syllabus || null,
           color: ['from-blue-500 to-cyan-500','from-violet-500 to-purple-500','from-green-500 to-emerald-500','from-orange-500 to-red-500'][idx % 4],
           nextClass: c.classSchedule && c.classSchedule.length > 0 ? `${c.classSchedule[0].day} ${c.classSchedule[0].time}` : 'TBD',
           assignments: c.assignments ? c.assignments.length : 0,
@@ -232,6 +279,16 @@ export function Academics() {
     } catch (err) {
       console.error('Delete failed', err);
       alert('Failed to delete course');
+    }
+  };
+
+  const handleArchiveCourse = async (id: string, isArchived: boolean) => {
+    try {
+      await coursesAPI.archive(id, isArchived);
+      await loadData();
+    } catch (err) {
+      console.error('Archive failed', err);
+      alert(`Failed to ${isArchived ? 'archive' : 'unarchive'} course`);
     }
   };
 
@@ -532,22 +589,45 @@ export function Academics() {
           <p className="text-muted-foreground text-base">Track your classes, assignments, and performance</p>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline" className="gap-2 hover:bg-primary/5 hover:border-primary/50 transition-all">
-            <Plus className="w-4 h-4" />
-            Add Notes
+          <Button 
+            variant={showArchived ? "default" : "outline"} 
+            className="gap-2 hover:bg-primary/5 hover:border-primary/50 transition-all"
+            onClick={() => setShowArchived(!showArchived)}
+          >
+            {showArchived ? (
+              <>
+                <ArchiveRestore className="w-4 h-4" />
+                Show Active
+              </>
+            ) : (
+              <>
+                <Archive className="w-4 h-4" />
+                Show Archived
+              </>
+            )}
           </Button>
-          <Button onClick={handleAddCourse} className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all">
-            <Plus className="w-4 h-4" />
-            {getAddButtonText()}
-          </Button>
+          {!showArchived && (
+            <>
+              <Button variant="outline" className="gap-2 hover:bg-primary/5 hover:border-primary/50 transition-all">
+                <Plus className="w-4 h-4" />
+                Add Notes
+              </Button>
+              <Button onClick={handleAddCourse} className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all">
+                <Plus className="w-4 h-4" />
+                {getAddButtonText()}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
       {/* Subject Cards */}
       <div>
-        <h2 className="text-foreground mb-3 font-semibold">Your Subjects</h2>
+        <h2 className="text-foreground mb-3 font-semibold">
+          {showArchived ? 'Archived Courses' : 'Your Subjects'}
+        </h2>
         <div className="flex flex-wrap gap-3 md:gap-4">
-          {subjects.map((subject) => {
+          {(showArchived ? archivedSubjects : subjects).map((subject) => {
             const isExpanded = expandedCourses.includes(subject.id);
 
             return (
@@ -589,22 +669,39 @@ export function Academics() {
                         </Badge>
                       )}
                       <div className="flex items-center gap-1">
+                        {!showArchived && (
+                          <button
+                            type="button"
+                            onClick={() => handleEditCourse(subject)}
+                            className="h-7 w-7 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted transition-colors"
+                            aria-label="Edit course"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleEditCourse(subject)}
+                          onClick={() => handleArchiveCourse(subject.id, !showArchived)}
                           className="h-7 w-7 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted transition-colors"
-                          aria-label="Edit course"
+                          aria-label={showArchived ? 'Unarchive course' : 'Archive course'}
+                          title={showArchived ? 'Unarchive course' : 'Archive course'}
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          {showArchived ? (
+                            <ArchiveRestore className="w-3.5 h-3.5" />
+                          ) : (
+                            <Archive className="w-3.5 h-3.5" />
+                          )}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCourse(subject.id)}
-                          className="h-7 w-7 flex items-center justify-center rounded-full border border-border text-destructive hover:bg-destructive/10 transition-colors"
-                          aria-label="Delete course"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {!showArchived && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCourse(subject.id)}
+                            className="h-7 w-7 flex items-center justify-center rounded-full border border-border text-destructive hover:bg-destructive/10 transition-colors"
+                            aria-label="Delete course"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => toggleCourseExpanded(subject.id)}
@@ -627,16 +724,17 @@ export function Academics() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-start gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="justify-center"
-                      onClick={() => handleAddSchedule(subject.id)}
-                    >
-                      Schedule
-                    </Button>
+                  {!showArchived && (
+                    <div className="flex flex-col items-start gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="justify-center"
+                        onClick={() => handleAddSchedule(subject.id)}
+                      >
+                        Schedule
+                      </Button>
                     {/* Progress Indicator */}
                     {subject.assignmentProgress && (
                       <Badge
@@ -678,19 +776,20 @@ export function Academics() {
                     >
                       Syllabus
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="justify-center"
-                      onClick={() => {
-                        setSelectedCourse(subject);
-                        setAttendanceModalOpen(true);
-                      }}
-                    >
-                      Attendance
-                    </Button>
-                  </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="justify-center"
+                        onClick={() => {
+                          setSelectedCourse(subject);
+                          setAttendanceModalOpen(true);
+                        }}
+                      >
+                        Attendance
+                      </Button>
+                    </div>
+                  )}
 
                   {isExpanded && (
                     <div className="pt-3 border-t border-border/60 space-y-3 text-sm">
@@ -818,13 +917,16 @@ export function Academics() {
         </div>
       </div>
 
-      {/* Weekly Calendar */}
-      <div className="mb-4">
-        <WeeklyCalendar courses={subjects} exams={upcomingExams} />
-      </div>
+      {/* Weekly Calendar - Only show for active courses */}
+      {!showArchived && (
+        <div className="mb-4">
+          <WeeklyCalendar courses={subjects} exams={upcomingExams} />
+        </div>
+      )}
 
-      {/* Upcoming Exams & Performance */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      {/* Upcoming Exams & Performance - Only show for active courses */}
+      {!showArchived && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* Upcoming Exams */}
         <Card className="p-6 border-border bg-card shadow-md hover:shadow-lg transition-shadow">
           <div className="flex items-center justify-between mb-2">
@@ -896,6 +998,18 @@ export function Academics() {
           </div>
         </Card>
       </div>
+      )}
+
+      {/* Show message when no archived courses */}
+      {showArchived && archivedSubjects.length === 0 && (
+        <Card className="p-8 border-border bg-card shadow-md">
+          <div className="text-center">
+            <Archive className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+            <h3 className="text-foreground text-lg font-semibold mb-2">No Archived Courses</h3>
+            <p className="text-muted-foreground text-sm">Archived courses will appear here. Completed courses are automatically archived.</p>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

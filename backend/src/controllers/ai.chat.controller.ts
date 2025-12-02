@@ -390,6 +390,86 @@ export const chat = async (req: Request, res: Response) => {
             }
             console.log('Course added via AI:', action.data);
             actionResults.push({ type: action.type, success: true });
+          } else if (action.type === 'archive_course') {
+            console.log('Processing archive_course action:', JSON.stringify(action.data, null, 2));
+            // Find course by name or ID
+            let course;
+            if (action.data.courseId) {
+              course = await prisma.course.findFirst({
+                where: { id: action.data.courseId, userId, isArchived: false }
+              });
+            } else if (action.data.courseName) {
+              course = await prisma.course.findFirst({
+                where: { 
+                  courseName: { contains: action.data.courseName, mode: 'insensitive' },
+                  userId,
+                  isArchived: false
+                }
+              });
+            }
+            if (!course) {
+              console.error('Course not found for archiving:', action.data);
+              actionResults.push({
+                type: action.type,
+                success: false,
+                error: `Course not found: ${action.data.courseName || action.data.courseId}`
+              });
+              continue;
+            }
+            const archivedCourse = await prisma.course.update({
+              where: { id: course.id },
+              data: { isArchived: true }
+            });
+            console.log('Course archived via AI:', course.courseName);
+            actionResults.push({ 
+              type: action.type, 
+              success: true, 
+              data: { 
+                courseId: course.id,
+                courseName: course.courseName,
+                isArchived: true
+              } 
+            });
+          } else if (action.type === 'unarchive_course') {
+            console.log('Processing unarchive_course action:', JSON.stringify(action.data, null, 2));
+            // Find course by name or ID
+            let course;
+            if (action.data.courseId) {
+              course = await prisma.course.findFirst({
+                where: { id: action.data.courseId, userId, isArchived: true }
+              });
+            } else if (action.data.courseName) {
+              course = await prisma.course.findFirst({
+                where: { 
+                  courseName: { contains: action.data.courseName, mode: 'insensitive' },
+                  userId,
+                  isArchived: true
+                }
+              });
+            }
+            if (!course) {
+              console.error('Archived course not found for unarchiving:', action.data);
+              actionResults.push({
+                type: action.type,
+                success: false,
+                error: `Archived course not found: ${action.data.courseName || action.data.courseId}`
+              });
+              continue;
+            }
+            const unarchivedCourse = await prisma.course.update({
+              where: { id: course.id },
+              data: { isArchived: false }
+            });
+            console.log('Course unarchived via AI:', course.courseName);
+            actionResults.push({ 
+              type: action.type, 
+              success: true, 
+              data: { 
+                courseId: course.id,
+                courseName: course.courseName,
+                isArchived: false
+              } 
+            });
           } else if (action.type === 'add_schedule') {
             // Find course by name or ID
             let course;

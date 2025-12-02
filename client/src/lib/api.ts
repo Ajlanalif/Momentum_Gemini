@@ -198,6 +198,16 @@ export const coursesAPI = {
       method: 'DELETE',
     });
   },
+  // Archive endpoints
+  getArchived: async () => {
+    return apiRequest<any[]>('/academics/archived');
+  },
+  archive: async (id: string, isArchived: boolean = true) => {
+    return apiRequest<any>(`/academics/${id}/archive`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isArchived }),
+    });
+  },
   // schedule/assignments/exams nested endpoints
   getSchedule: async (courseId: string) => apiRequest<any[]>(`/academics/${courseId}/schedule`),
   createSchedule: async (courseId: string, data: any) => apiRequest<any>(`/academics/${courseId}/schedule`, { method: 'POST', body: JSON.stringify(data) }),
