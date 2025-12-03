@@ -7,6 +7,23 @@ node_modules/
 # Build output
 dist/
 build/
+.cursor/
+.github/
+.copilot/
+copilot/
+copilot-instructions.md
+.github/instructions/copilot-instructions.md
+# Cursor AI rules/configs
+.cursor-config/
+cursor-ai/
+cursor-rules.md
+cursor-rules/
+# Copilot customizations
+.copilot/
+copilot-rules/
+# For good measure, ignore all .cursor and copilot-related config
+**/.cursor*
+**/copilot*
 
 # Logs
 *.log
