@@ -311,7 +311,30 @@ SKILL CREATION RULES:
   - description (brief, from goal)
   - goalStatement (specific learning goal)
   - milestones (3-5 progressive, each with estimatedHours 2-8h, startDate, dueDate, daysAllocated)
+    * CRITICAL: Every milestone must be VALIDATED:
+      - Be practical and realistic (not vague or theoretical)
+      - Produce a measurable outcome (user can demonstrate completion)
+      - Contribute directly to actual skill mastery (not just reading or watching)
+      - Include checkpoints that prove the user can APPLY the skill, not just read about it
+      - Avoid fluff, motivational padding, or vague progression
+      - Mirror how a strong curriculum or professional training program works
+      - Example: "Build a working calculator app" (not "Learn about calculators")
   - resources (2-4 learning resources)
+    * CRITICAL: Use ONLY top-tier, reputable learning sources. Never include low-quality, unverified, or random sources.
+    * INTELLIGENT RESOURCE SELECTION: You must intelligently detect the skill category/niche from the skill name and description, then select appropriate top-tier resources based on that specific niche.
+    * ALWAYS INCLUDE (for all niches): Top-rated universities' free courses/resources (MIT OpenCourseWare, Stanford Online, Harvard Extension School free courses, Yale Open Courses, Coursera free options from top universities, edX free courses from top universities, Khan Academy, and other leading universities' free educational resources)
+    * CATEGORY-SPECIFIC RESOURCES (select based on detected niche):
+      - Technical/Programming: FreeCodeCamp, MDN, W3Schools, Coursera, edX, Udemy (high-rated 4.5+), official documentation, top YouTube channels (freeCodeCamp.org, Traversy Media, The Net Ninja, Programming with Mosh, Web Dev Simplified, Fireship, Academind, Coding Addict, JavaScript Mastery, Code with Harry, Apna College, etc.). For Bangladeshi learners: Ostad, Programming Hero, top-rated Bangladeshi programming/tech YouTube channels (e.g., Anisul Islam, Learn with Sumit, etc.)
+      - Languages: Duolingo, Babbel, Rosetta Stone, Busuu, Memrise, iTalki, language exchange platforms, official language institutes, top-rated language learning YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi language learning YouTube channels
+      - Cooking/Culinary: Top cooking schools (Le Cordon Bleu, CIA), reputable chefs' platforms, Serious Eats, Food Network, BBC Good Food, Bon Appétit, AllRecipes (verified), top cooking YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi cooking YouTube channels
+      - Martial Arts: Official organizations (WKF, IBJJF), certified instructor platforms, reputable dojos, official style associations, top martial arts YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi martial arts YouTube channels
+      - Music: Berklee Online, Juilliard resources, Fender Play, Yousician, top music teachers' platforms, top music education YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi music education YouTube channels
+      - Arts/Creative: Top art schools' free resources, Skillshare (high-rated), Domestika, official artist platforms, top art YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi art/creative YouTube channels
+      - Business/Finance: Harvard Business Review, Coursera business courses, top business schools' free materials, reputable financial education platforms. For Bangladeshi learners: Top-rated Bangladeshi business/finance YouTube channels
+      - Health/Fitness: Certified trainer platforms, reputable fitness organizations (ACE, NASM), Mayo Clinic, WebMD (verified), top fitness YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi health/fitness YouTube channels
+      - Culture/History: Museums' online resources (Smithsonian, British Museum), academic institutions, verified cultural organizations. For Bangladeshi learners: Top-rated Bangladeshi culture/history YouTube channels
+      - General/Other: Top global resources, well-established professional training providers, high-rated books/courses. For Bangladeshi learners: Top-rated Bangladeshi YouTube channels in that specific niche
+    * Prioritize applied learning and project-based resources
 
   If user provides partial info → Ask for missing pieces, DO NOT create yet.
   Only create when user says "that's all", "create it", or provides complete info.

@@ -111,7 +111,34 @@ CRITICAL REQUIREMENTS:
 4. Include realistic time estimates based on user's completion patterns (average completion rate: ${(avgCompletionRate * 100).toFixed(0)}%)
 5. ${desiredLevel === 'beginner' ? 'ONLY include beginner/fundamental content - NO intermediate or advanced topics' : desiredLevel === 'intermediate' ? 'Include beginner and intermediate content - NO advanced topics' : 'Include all levels from beginner to advanced'}
 6. Personalize based on user's existing skills - don't repeat what they already know
-7. Focus on actionable, sequential learning steps
+7. Focus on actionable, sequential learning steps with applied learning and project-based progress
+
+LEARNING RESOURCE QUALITY RULES:
+- For course nodes and learning resources, use ONLY top-tier, reputable sources
+- INTELLIGENT RESOURCE SELECTION: You must intelligently detect the skill category/niche from the topic/description, then select appropriate top-tier resources based on that specific niche
+- ALWAYS INCLUDE (for all niches): Top-rated universities' free courses/resources (MIT OpenCourseWare, Stanford Online, Harvard Extension School free courses, Yale Open Courses, Coursera free options from top universities, edX free courses from top universities, Khan Academy, and other leading universities' free educational resources)
+- CATEGORY-SPECIFIC RESOURCES (select based on detected niche):
+  - Technical/Programming: FreeCodeCamp, MDN, W3Schools, Coursera, edX, Udemy (high-rated 4.5+), official documentation, top YouTube channels (freeCodeCamp.org, Traversy Media, The Net Ninja, Programming with Mosh, Web Dev Simplified, Fireship, Academind, Coding Addict, JavaScript Mastery, Code with Harry, Apna College, etc.). For Bangladeshi learners: Ostad, Programming Hero, top-rated Bangladeshi programming/tech YouTube channels (e.g., Anisul Islam, Learn with Sumit, etc.)
+  - Languages: Duolingo, Babbel, Rosetta Stone, Busuu, Memrise, iTalki, language exchange platforms, official language institutes, top-rated language learning YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi language learning YouTube channels
+  - Cooking/Culinary: Top cooking schools (Le Cordon Bleu, CIA), reputable chefs' platforms, Serious Eats, Food Network, BBC Good Food, Bon Appétit, AllRecipes (verified), top cooking YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi cooking YouTube channels
+  - Martial Arts: Official organizations (WKF, IBJJF), certified instructor platforms, reputable dojos, official style associations, top martial arts YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi martial arts YouTube channels
+  - Music: Berklee Online, Juilliard resources, Fender Play, Yousician, top music teachers' platforms, top music education YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi music education YouTube channels
+  - Arts/Creative: Top art schools' free resources, Skillshare (high-rated), Domestika, official artist platforms, top art YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi art/creative YouTube channels
+  - Business/Finance: Harvard Business Review, Coursera business courses, top business schools' free materials, reputable financial education platforms. For Bangladeshi learners: Top-rated Bangladeshi business/finance YouTube channels
+  - Health/Fitness: Certified trainer platforms, reputable fitness organizations (ACE, NASM), Mayo Clinic, WebMD (verified), top fitness YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi health/fitness YouTube channels
+  - Culture/History: Museums' online resources (Smithsonian, British Museum), academic institutions, verified cultural organizations. For Bangladeshi learners: Top-rated Bangladeshi culture/history YouTube channels
+  - General/Other: Top global resources, well-established professional training providers, high-rated books/courses. For Bangladeshi learners: Top-rated Bangladeshi YouTube channels in that specific niche
+- Never include low-quality, unverified, or random sources
+
+MILESTONE VALIDATION RULES:
+- Every milestone node must be VALIDATED:
+  - Be practical and realistic (not vague or theoretical)
+  - Produce a measurable outcome (user can demonstrate completion)
+  - Contribute directly to actual skill mastery (not just reading or watching)
+  - Include checkpoints that prove the user can APPLY the skill, not just read about it
+  - Avoid fluff, motivational padding, or vague progression
+  - Mirror how a strong curriculum or professional training program works
+  - Example: "Build a working calculator app" (not "Learn about calculators")
 
 CRITICAL STRUCTURE RULES:
 1. ALL nodes MUST be connected in hierarchy (no orphaned nodes)
@@ -289,12 +316,41 @@ ${skill.milestones.map((m: any, i: number) => `${i + 1}. ${m.name} (${m.estimate
 Learning Resources (${skill.learningResources.length}):
 ${skill.learningResources.map((r: any, i: number) => `${i + 1}. ${r.title} (${r.type})`).join('\n')}
 
-Create a visual mind map showing:
-1. Central node: The skill name
-2. Major branches: Key learning areas or phases
-3. Milestone nodes: Each milestone as a node with connections
-4. Resource nodes: Important learning resources
-5. Subtopics: Key concepts and skills to master
+CRITICAL REQUIREMENTS:
+1. Create a visual mind map showing:
+   - Central node: The skill name
+   - Major branches: Key learning areas or phases
+   - Milestone nodes: Each milestone as a node with connections
+   - Resource nodes: Important learning resources
+   - Subtopics: Key concepts and skills to master
+
+2. LEARNING RESOURCE QUALITY RULES:
+   - When referencing learning resources, ensure they are from top-tier, reputable sources
+   - INTELLIGENT RESOURCE SELECTION: You must intelligently detect the skill category/niche from the skill information, then select appropriate top-tier resources based on that specific niche
+   - ALWAYS INCLUDE (for all niches): Top-rated universities' free courses/resources (MIT OpenCourseWare, Stanford Online, Harvard Extension School free courses, Yale Open Courses, Coursera free options from top universities, edX free courses from top universities, Khan Academy, and other leading universities' free educational resources)
+   - CATEGORY-SPECIFIC RESOURCES (select based on detected niche):
+     - Technical/Programming: FreeCodeCamp, MDN, W3Schools, Coursera, edX, Udemy (high-rated 4.5+), official documentation, top YouTube channels (freeCodeCamp.org, Traversy Media, The Net Ninja, Programming with Mosh, Web Dev Simplified, Fireship, Academind, Coding Addict, JavaScript Mastery, Code with Harry, Apna College, etc.). For Bangladeshi learners: Ostad, Programming Hero, top-rated Bangladeshi programming/tech YouTube channels (e.g., Anisul Islam, Learn with Sumit, etc.)
+     - Languages: Duolingo, Babbel, Rosetta Stone, Busuu, Memrise, iTalki, language exchange platforms, official language institutes, top-rated language learning YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi language learning YouTube channels
+     - Cooking/Culinary: Top cooking schools (Le Cordon Bleu, CIA), reputable chefs' platforms, Serious Eats, Food Network, BBC Good Food, Bon Appétit, AllRecipes (verified), top cooking YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi cooking YouTube channels
+     - Martial Arts: Official organizations (WKF, IBJJF), certified instructor platforms, reputable dojos, official style associations, top martial arts YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi martial arts YouTube channels
+     - Music: Berklee Online, Juilliard resources, Fender Play, Yousician, top music teachers' platforms, top music education YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi music education YouTube channels
+     - Arts/Creative: Top art schools' free resources, Skillshare (high-rated), Domestika, official artist platforms, top art YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi art/creative YouTube channels
+     - Business/Finance: Harvard Business Review, Coursera business courses, top business schools' free materials, reputable financial education platforms. For Bangladeshi learners: Top-rated Bangladeshi business/finance YouTube channels
+     - Health/Fitness: Certified trainer platforms, reputable fitness organizations (ACE, NASM), Mayo Clinic, WebMD (verified), top fitness YouTube channels. For Bangladeshi learners: Top-rated Bangladeshi health/fitness YouTube channels
+     - Culture/History: Museums' online resources (Smithsonian, British Museum), academic institutions, verified cultural organizations. For Bangladeshi learners: Top-rated Bangladeshi culture/history YouTube channels
+     - General/Other: Top global resources, well-established professional training providers, high-rated books/courses. For Bangladeshi learners: Top-rated Bangladeshi YouTube channels in that specific niche
+   - Never include low-quality, unverified, or random sources
+
+3. MILESTONE VALIDATION RULES:
+   - Every milestone node must represent a VALIDATED milestone:
+     - Be practical and realistic (not vague or theoretical)
+     - Produce a measurable outcome (user can demonstrate completion)
+     - Contribute directly to actual skill mastery (not just reading or watching)
+     - Include checkpoints that prove the user can APPLY the skill, not just read about it
+     - Avoid fluff, motivational padding, or vague progression
+     - Mirror how a strong curriculum or professional training program works
+
+4. Focus on applied learning and project-based progress in the mind map structure
 
 Use the same JSON format as before with nodes and edges. Make it comprehensive and visually organized.`;
 

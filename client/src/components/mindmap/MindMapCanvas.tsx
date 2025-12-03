@@ -161,42 +161,41 @@ const MindMapCanvasInner = forwardRef<any, MindMapCanvasProps>(({
   editable = true,
   onZoomControlsReady,
 }, ref) => {
-  // Apply tree layout to initial nodes and edges (only if positions are missing)
-  const { nodes: layoutedNodes, edges: layoutedEdges } = useMemo(() => {
-    // Ensure nodes have required properties
-    const normalizedNodes = (initialNodes || []).map(node => ({
+  // Normalize initial nodes for initial state
+  const normalizedInitialNodes = useMemo(() => {
+    return (initialNodes || []).map(node => ({
       ...node,
       type: node.type || 'custom',
       data: node.data || { label: 'Untitled' },
       width: node.width || 180,
       height: node.height || 80,
     }));
-    
-    // Check if nodes have intentionally set positions (not all at origin)
-    // If all nodes are at (0,0) or invalid, apply tree layout by default
-    const hasValidPositions = normalizedNodes.length > 0 && normalizedNodes.every(node => 
+  }, [initialNodes]);
+
+  // Check if initial nodes have valid positions
+  const hasValidInitialPositions = normalizedInitialNodes.length > 0 && 
+    normalizedInitialNodes.every(node => 
       node.position && 
       typeof node.position.x === 'number' && 
       typeof node.position.y === 'number' &&
       !isNaN(node.position.x) && 
       !isNaN(node.position.y) &&
-      (node.position.x !== 0 || node.position.y !== 0) // Not all at origin
+      (node.position.x !== 0 || node.position.y !== 0)
     );
-    
-    // Always apply tree layout by default unless positions are intentionally set
-    if (hasValidPositions && normalizedNodes.length > 1) {
-      // Check if positions are diverse (not all clustered at same spot)
-      const positions = normalizedNodes.map(n => n.position);
+
+  // Apply tree layout only if positions are missing or invalid
+  const { nodes: layoutedNodes, edges: layoutedEdges } = useMemo(() => {
+    if (hasValidInitialPositions && normalizedInitialNodes.length > 1) {
+      const positions = normalizedInitialNodes.map(n => n.position);
       const uniquePositions = new Set(positions.map(p => `${p.x},${p.y}`));
-      // If positions are diverse, preserve them; otherwise apply tree layout
-      if (uniquePositions.size > normalizedNodes.length * 0.5) {
-        return { nodes: normalizedNodes, edges: initialEdges || [] };
+      // If positions are diverse, use them; otherwise apply layout
+      if (uniquePositions.size > normalizedInitialNodes.length * 0.5) {
+        return { nodes: normalizedInitialNodes, edges: initialEdges || [] };
       }
     }
-    
     // Default: apply tree layout
-    return applyTreeLayout(normalizedNodes, initialEdges || []);
-  }, [initialNodes, initialEdges]);
+    return applyTreeLayout(normalizedInitialNodes, initialEdges || []);
+  }, [normalizedInitialNodes, initialEdges, hasValidInitialPositions]);
 
   const [nodes, setNodes, onNodesChangeInternal] = useNodesState(layoutedNodes);
   const [edges, setEdges, onEdgesChangeInternal] = useEdgesState(layoutedEdges);
@@ -216,10 +215,37 @@ const MindMapCanvasInner = forwardRef<any, MindMapCanvasProps>(({
     }
   }, [onZoomControlsReady]);
 
-  // Re-apply layout when initial nodes/edges change
-  // Only auto-apply tree layout if nodes don't have positions or if structure changed significantly
+  // Track previous positions hash to detect layout changes
+  const prevPositionsHashRef = useRef<string>('');
+  const isInitialMountRef = useRef(true);
+  const lastExternalLayoutUpdateRef = useRef<string>('');
+
+  // Update nodes and edges when layout changes (from handleLayout)
+  // This handles external layout updates without remounting
   useEffect(() => {
-    // Normalize nodes before applying layout
+    // Create a hash of all node positions to detect changes
+    const positionsHash = JSON.stringify(
+      (initialNodes || [])
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map(n => ({ id: n.id, x: n.position?.x ?? 0, y: n.position?.y ?? 0 }))
+    );
+    
+    // On initial mount, store hash and skip update
+    if (isInitialMountRef.current) {
+      prevPositionsHashRef.current = positionsHash;
+      lastExternalLayoutUpdateRef.current = positionsHash;
+      isInitialMountRef.current = false;
+      return;
+    }
+    
+    // Skip if positions haven't changed
+    if (positionsHash === prevPositionsHashRef.current) {
+      return;
+    }
+    
+    prevPositionsHashRef.current = positionsHash;
+
+    // Normalize nodes
     const normalizedNodes = (initialNodes || []).map(node => ({
       ...node,
       type: node.type || 'custom',
@@ -228,33 +254,23 @@ const MindMapCanvasInner = forwardRef<any, MindMapCanvasProps>(({
       height: node.height || 80,
     }));
     
-    // Check if nodes have intentionally set positions (not all at origin)
-    const hasValidPositions = normalizedNodes.length > 0 && normalizedNodes.every(node => 
-      node.position && 
-      typeof node.position.x === 'number' && 
-      typeof node.position.y === 'number' &&
-      !isNaN(node.position.x) && 
-      !isNaN(node.position.y) &&
-      (node.position.x !== 0 || node.position.y !== 0) // Not all at origin
-    );
+    // Check if nodes have valid positions (from handleLayout)
+    const hasValidPositions = normalizedNodes.length > 0 && 
+      normalizedNodes.every(node => 
+        node.position && 
+        typeof node.position.x === 'number' && 
+        typeof node.position.y === 'number' &&
+        !isNaN(node.position.x) && 
+        !isNaN(node.position.y)
+      );
     
-    // Always apply tree layout by default unless positions are intentionally set
-    if (hasValidPositions && normalizedNodes.length > 1) {
-      // Check if positions are diverse (not all clustered at same spot)
-      const positions = normalizedNodes.map(n => n.position);
-      const uniquePositions = new Set(positions.map(p => `${p.x},${p.y}`));
-      // If positions are diverse, preserve them; otherwise apply tree layout
-      if (uniquePositions.size > normalizedNodes.length * 0.5) {
-        setNodes(normalizedNodes);
-        setEdges(initialEdges || []);
-        return;
-      }
+    // If positions are valid, update directly (from handleLayout)
+    if (hasValidPositions && normalizedNodes.length > 0) {
+      setNodes(normalizedNodes);
+      setEdges(initialEdges || []);
+      // Update the ref to prevent edge count effect from overriding this layout
+      lastExternalLayoutUpdateRef.current = positionsHash;
     }
-    
-    // Default: apply tree layout
-    const { nodes: updatedNodes, edges: updatedEdges } = applyTreeLayout(normalizedNodes, initialEdges || []);
-    setNodes(updatedNodes);
-    setEdges(updatedEdges);
   }, [initialNodes, initialEdges, setNodes, setEdges]);
 
   // Fit view to show all nodes when nodes load or change
@@ -326,16 +342,32 @@ const MindMapCanvasInner = forwardRef<any, MindMapCanvasProps>(({
   );
 
   // Re-apply layout when edges are deleted (track edge count to detect deletions)
+  // But only if the layout wasn't just updated externally (from handleLayout)
   const prevEdgeCountRef = useRef(edges.length);
+  
   useEffect(() => {
-    // Only re-apply layout if edge count changed (edge was added or deleted)
+    // Check if this is an external layout update (positions changed from handleLayout)
+    const currentPositionsHash = JSON.stringify(
+      (initialNodes || [])
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map(n => ({ id: n.id, x: n.position?.x ?? 0, y: n.position?.y ?? 0 }))
+    );
+    
+    // If positions changed externally, skip auto-layout (handleLayout already applied it)
+    if (currentPositionsHash !== lastExternalLayoutUpdateRef.current) {
+      lastExternalLayoutUpdateRef.current = currentPositionsHash;
+      prevEdgeCountRef.current = edges.length;
+      return;
+    }
+    
+    // Only re-apply layout if edge count changed (edge was added or deleted internally)
     if (nodes.length > 0 && prevEdgeCountRef.current !== edges.length) {
       prevEdgeCountRef.current = edges.length;
       const { nodes: updatedNodes, edges: updatedEdges } = applyTreeLayout(nodes, edges);
       setNodes(updatedNodes);
       setEdges(updatedEdges);
     }
-  }, [edges.length, nodes, edges, setNodes, setEdges]);
+  }, [edges.length, nodes, edges, setNodes, setEdges, initialNodes]);
 
   // Notify parent of node changes after state update
   useEffect(() => {
