@@ -54,63 +54,27 @@ export function NotificationDetailModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-6 pb-4 flex-shrink-0">
-          <DialogTitle className="flex items-center gap-2">
+      <DialogContent className="max-w-sm max-h-[70vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="px-3 pt-3 pb-2 flex-shrink-0 border-b border-border">
+          <DialogTitle className="flex items-center gap-2 text-sm">
             {getNotificationIcon(notification.type)}
-            <span>Notification Details</span>
+            <span className="truncate">{notification.title || 'Notification'}</span>
           </DialogTitle>
+          <p className="text-xs text-muted-foreground">
+            {formatFullTimestamp(notification.createdAt)}
+          </p>
         </DialogHeader>
         
-        <div className="flex-1 flex flex-col min-h-0 px-6 overflow-hidden">
-          {/* Notification Info */}
-          <div className="space-y-3 mb-4 pb-4 border-b border-border flex-shrink-0">
-            {notification.title && (
-              <div>
-                <h3 className="text-sm font-semibold text-muted-foreground mb-1">Title</h3>
-                <p className="text-base font-medium text-foreground">{notification.title}</p>
-              </div>
-            )}
-            
-            <div>
-              <h3 className="text-sm font-semibold text-muted-foreground mb-1">Source</h3>
-              <p className="text-sm text-foreground">{notification.source || 'System'}</p>
+        <ScrollArea className="flex-1 max-h-[50vh]">
+          <div className="px-3 py-2 pr-5">
+            <div className={`text-xs text-foreground leading-relaxed ${isSummary ? 'whitespace-pre-wrap' : ''}`}>
+              {notification.message}
             </div>
-            
-            <div>
-              <h3 className="text-sm font-semibold text-muted-foreground mb-1">Time</h3>
-              <p className="text-sm text-foreground">{formatFullTimestamp(notification.createdAt)}</p>
-            </div>
-            
-            {notification.action && (
-              <div>
-                <h3 className="text-sm font-semibold text-muted-foreground mb-1">Action</h3>
-                <p className="text-sm text-foreground font-mono">{notification.action}</p>
-              </div>
-            )}
           </div>
+        </ScrollArea>
 
-          {/* Message Content */}
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            <h3 className="text-sm font-semibold text-muted-foreground mb-2 flex-shrink-0">
-              {isSummary ? (notification.source || 'Summary') : 'Message'}
-            </h3>
-            <ScrollArea className="flex-1 min-h-0">
-              <div className={`text-foreground pr-4 ${isSummary ? 'prose prose-sm dark:prose-invert max-w-none' : ''}`}>
-                {isSummary ? (
-                  <div className="whitespace-pre-wrap leading-relaxed">
-                    {notification.message}
-                  </div>
-                ) : (
-                  <p className="text-sm leading-relaxed">{notification.message}</p>
-                )}
-              </div>
-            </ScrollArea>
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 px-6 py-4 border-t border-border flex-shrink-0">
-          <Button onClick={onClose} variant="outline">
+        <div className="flex justify-end px-3 py-2 border-t border-border flex-shrink-0">
+          <Button onClick={onClose} variant="outline" size="sm" className="h-7 text-xs">
             Close
           </Button>
         </div>
