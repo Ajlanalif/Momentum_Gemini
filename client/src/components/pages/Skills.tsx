@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Plus, Target, TrendingUp, Sparkles, Pencil, Trash2, Check, AlertTriangle, Loader2, ArrowRight, Network } from 'lucide-react';
+import { Plus, Target, TrendingUp, Sparkles, Pencil, Trash2, Check, AlertTriangle, Loader2, ArrowRight, Network, Briefcase, MapPin, Building2, RefreshCw, DollarSign, Globe } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Progress } from '../ui/progress';
 import { Badge } from '../ui/badge';
 import { SkillModal } from '../modals/SkillModal';
-import { skillsAPI } from '@/lib/api';
+import { skillsAPI, jobMarketAPI } from '@/lib/api';
 import { mindMapAPI } from '@/lib/mindmap.api';
 import { toast } from 'sonner';
 import {
@@ -51,6 +51,12 @@ export function Skills() {
   const [loadingRoadmap, setLoadingRoadmap] = useState(false);
   const [editingRoadmap, setEditingRoadmap] = useState(false);
   const [roadmapCurrentTab, setRoadmapCurrentTab] = useState<'basic' | 'milestones' | 'resources'>('basic');
+  
+  // Job Market states
+  const [jobMarketDialogOpen, setJobMarketDialogOpen] = useState(false);
+  const [selectedSkillForJobMarket, setSelectedSkillForJobMarket] = useState<string | null>(null);
+  const [jobMarketData, setJobMarketData] = useState<any>(null);
+  const [loadingJobMarket, setLoadingJobMarket] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -260,6 +266,34 @@ export function Skills() {
     }
   };
 
+  const handleViewJobMarket = async (skillName: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedSkillForJobMarket(skillName);
+    setJobMarketDialogOpen(true);
+    setJobMarketData(null);
+    await fetchJobMarketData(skillName, false);
+  };
+
+  const fetchJobMarketData = async (skillName: string, forceRefresh: boolean = false) => {
+    setLoadingJobMarket(true);
+    try {
+      const data = await jobMarketAPI.getJobData(skillName, forceRefresh);
+      setJobMarketData(data);
+    } catch (error: any) {
+      console.error('Error fetching job market data:', error);
+      toast.error(error.message || 'Failed to fetch job market data');
+      setJobMarketData(null);
+    } finally {
+      setLoadingJobMarket(false);
+    }
+  };
+
+  const handleRefreshJobMarket = async () => {
+    if (selectedSkillForJobMarket) {
+      await fetchJobMarketData(selectedSkillForJobMarket, true);
+    }
+  };
+
   const completedMilestones = skills.reduce((acc, skill) => 
     acc + (skill.milestones?.filter((m: any) => m.completed).length || 0), 0
   );
@@ -426,6 +460,18 @@ export function Skills() {
                         title="Generate mind map"
                       >
                         <Network className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 opacity-60 hover:opacity-100 hover:text-blue-600 dark:hover:text-blue-400 transition-all"
+                        onClick={(e: React.MouseEvent) => {
+                          e.stopPropagation();
+                          handleViewJobMarket(skill.name, e);
+                        }}
+                        title="View job market"
+                      >
+                        <Briefcase className="w-4 h-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -893,6 +939,184 @@ export function Skills() {
               className="bg-gradient-to-r from-violet-500 to-purple-500 hover:from-violet-600 hover:to-purple-600 text-white"
             >
               Save Skill
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Job Market Dialog */}
+      <Dialog open={jobMarketDialogOpen} onOpenChange={setJobMarketDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Briefcase className="w-5 h-5" />
+              Job Market: {selectedSkillForJobMarket}
+            </DialogTitle>
+          </DialogHeader>
+
+          {loadingJobMarket ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              <span className="ml-3 text-muted-foreground">Fetching job market data...</span>
+            </div>
+          ) : jobMarketData ? (
+            <div className="space-y-4">
+              {/* Job Count */}
+              <Card className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">Total Jobs Available</p>
+                    <p className="text-3xl font-bold text-foreground">{jobMarketData.jobCount.toLocaleString()}</p>
+                  </div>
+                  <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
+                    <Briefcase className="w-6 h-6 text-white" />
+                  </div>
+                </div>
+              </Card>
+
+              {/* Salary Information */}
+              {jobMarketData.avgSalary && (
+                <Card className="p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <DollarSign className="w-5 h-5 text-green-600 dark:text-green-400" />
+                    <h3 className="font-semibold text-foreground">Average Salary</h3>
+                  </div>
+                  <p className="text-2xl font-bold text-foreground">
+                    {jobMarketData.avgSalary.currency === 'USD' ? '$' : jobMarketData.avgSalary.currency}{jobMarketData.avgSalary.min.toLocaleString()} - {jobMarketData.avgSalary.currency === 'USD' ? '$' : jobMarketData.avgSalary.currency}{jobMarketData.avgSalary.max.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">Per year</p>
+                </Card>
+              )}
+
+              {/* Remote vs On-site */}
+              {(jobMarketData.remoteRatio.remote > 0 || jobMarketData.remoteRatio.onSite > 0) && (
+                <Card className="p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Globe className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                    <h3 className="font-semibold text-foreground">Work Type</h3>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">Remote</span>
+                      <span className="font-semibold text-foreground">{jobMarketData.remoteRatio.remote}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">On-site</span>
+                      <span className="font-semibold text-foreground">{jobMarketData.remoteRatio.onSite}</span>
+                    </div>
+                    {jobMarketData.remoteRatio.remote + jobMarketData.remoteRatio.onSite > 0 && (
+                      <div className="mt-2">
+                        <Progress 
+                          value={(jobMarketData.remoteRatio.remote / (jobMarketData.remoteRatio.remote + jobMarketData.remoteRatio.onSite)) * 100} 
+                          className="h-2"
+                        />
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {Math.round((jobMarketData.remoteRatio.remote / (jobMarketData.remoteRatio.remote + jobMarketData.remoteRatio.onSite)) * 100)}% remote positions
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              )}
+
+              {/* Top Locations */}
+              {jobMarketData.topLocations && jobMarketData.topLocations.length > 0 && (
+                <Card className="p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <MapPin className="w-5 h-5 text-red-600 dark:text-red-400" />
+                    <h3 className="font-semibold text-foreground">Top Locations</h3>
+                  </div>
+                  <div className="space-y-2">
+                    {jobMarketData.topLocations.map((location: any, index: number) => {
+                      const isBangladesh = location.isBangladesh || 
+                                           (location.country && location.country.toLowerCase().includes('bangladesh')) ||
+                                           (location.state && location.state.toLowerCase().includes('bangladesh')) ||
+                                           (location.city && ['dhaka', 'chittagong', 'sylhet', 'rajshahi', 'khulna', 'barisal', 'comilla'].some(city => location.city.toLowerCase().includes(city)));
+                      
+                      return (
+                        <div 
+                          key={index} 
+                          className={`flex items-center justify-between p-2 rounded-lg ${
+                            isBangladesh 
+                              ? 'bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800/50' 
+                              : 'bg-muted'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            {isBangladesh && <span className="text-green-600 dark:text-green-400">🇧🇩</span>}
+                        <span className="text-sm text-foreground">
+                          {location.city}, {location.state}
+                              {location.country && location.country !== location.state && `, ${location.country}`}
+                        </span>
+                      </div>
+                          <Badge variant={isBangladesh ? "default" : "secondary"}>{location.count} jobs</Badge>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              )}
+
+              {/* Top Companies */}
+              {jobMarketData.topCompanies && jobMarketData.topCompanies.length > 0 && (
+                <Card className="p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Building2 className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                    <h3 className="font-semibold text-foreground">Top Companies</h3>
+                  </div>
+                  <div className="space-y-2">
+                    {jobMarketData.topCompanies.map((company: any, index: number) => {
+                      // Use the isBangladesh flag from backend, or check company name as fallback
+                      const isBangladeshCompany = company.isBangladesh || 
+                                                   (() => {
+                                                     const companyNameLower = (company.name || '').toLowerCase();
+                                                     return companyNameLower.includes('bangladesh') ||
+                                                            companyNameLower.includes('bd ') ||
+                                                            companyNameLower.includes(' dhaka') ||
+                                                            companyNameLower.includes('chittagong') ||
+                                                            companyNameLower.includes('sylhet');
+                                                   })();
+                      
+                      return (
+                        <div 
+                          key={index} 
+                          className={`flex items-center justify-between p-2 rounded-lg ${
+                            isBangladeshCompany 
+                              ? 'bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800/50' 
+                              : 'bg-muted'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            {isBangladeshCompany && <span className="text-green-600 dark:text-green-400">🇧🇩</span>}
+                        <span className="text-sm text-foreground">{company.name}</span>
+                      </div>
+                          <Badge variant={isBangladeshCompany ? "default" : "secondary"}>{company.count} jobs</Badge>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              )}
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <AlertTriangle className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
+              <p className="text-muted-foreground">No job market data available</p>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={handleRefreshJobMarket}
+              disabled={loadingJobMarket}
+              className="gap-2"
+            >
+              <RefreshCw className={`w-4 h-4 ${loadingJobMarket ? 'animate-spin' : ''}`} />
+              Refresh Data
+            </Button>
+            <Button onClick={() => setJobMarketDialogOpen(false)}>
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

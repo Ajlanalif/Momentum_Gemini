@@ -73,8 +73,7 @@ export function Sidebar({ activeSection, onSectionChange, isMobileOpen = false, 
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'assistant', label: 'Assistant', icon: Sparkles },
-    // Daily Planner hidden from sidebar
-    // { id: 'planner', label: 'Daily Planner', icon: Calendar },
+    { id: 'planner', label: 'Daily Planner', icon: Calendar },
     { id: 'academics', label: 'Academics', icon: GraduationCap },
     { id: 'skills', label: 'Skills', icon: Lightbulb },
     { id: 'mindmaps', label: 'Mind Maps', icon: Network },

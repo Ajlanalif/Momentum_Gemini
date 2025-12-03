@@ -21,6 +21,7 @@ import habitRoutes from './routes/habit.routes';
 import learningRoutes from './routes/learning.routes';
 import notificationRoutes from './routes/notification.routes';
 import mindmapRoutes from './routes/mindmap.routes';
+import jobMarketRoutes from './routes/jobMarket.routes';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerDocument } from './swagger';
 import { startDailySummaryScheduler } from './services/scheduler.service';
@@ -96,6 +97,13 @@ if (process.env.NODE_ENV === 'production') {
   }
 }
 
+// Log job market API key status (without exposing the key)
+if (process.env.JSEARCH_API_KEY) {
+  console.log('✅ JSEARCH_API_KEY is configured');
+} else {
+  console.warn('⚠️  JSEARCH_API_KEY is not configured - job market feature will not work');
+}
+
 // Middleware
 const clientUrl = process.env.CLIENT_URL;
 if (!clientUrl && process.env.NODE_ENV === 'production') {
@@ -161,6 +169,7 @@ app.use('/api/habits', habitRoutes);
 app.use('/api/learning', learningRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/mindmaps', mindmapRoutes);
+app.use('/api/job-market', jobMarketRoutes);
 
 // Health check route
 app.get('/api/health', (req: express.Request, res: express.Response) => {

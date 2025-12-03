@@ -1188,3 +1188,26 @@ export const notificationsAPI = {
     });
   },
 };
+
+// Job Market API
+export const jobMarketAPI = {
+  getJobData: async (skillName: string, forceRefresh: boolean = false) => {
+    const query = forceRefresh ? '?forceRefresh=true' : '';
+    return apiRequest<{
+      jobCount: number;
+      avgSalary?: {
+        min: number;
+        max: number;
+        currency: string;
+      };
+      remoteRatio: {
+        remote: number;
+        onSite: number;
+      };
+      topLocations: Array<{ city: string; state: string; country?: string; count: number; isBangladesh?: boolean }>;
+      topCompanies: Array<{ name: string; count: number; isBangladesh?: boolean }>;
+      cached: boolean;
+      cacheExpiresAt?: string;
+    }>(`/job-market/${encodeURIComponent(skillName)}${query}`);
+  },
+};

@@ -120,6 +120,16 @@ The application uses the following models:
 
 See `.env.example` for all required environment variables.
 
+### Required Variables
+- `JWT_SECRET` - Secret key for JWT token generation
+- `DATABASE_URL` - PostgreSQL connection string
+- `CLIENT_URL` - Frontend URL for CORS configuration
+
+### Optional Variables
+- `JSEARCH_API_KEY` - API key for JSearch job market API (for job market data feature)
+- `PORT` - Server port (default: 5000)
+- `NODE_ENV` - Environment (development/production)
+
 ## Scripts
 
 - `npm run dev` - Start development server with nodemon
