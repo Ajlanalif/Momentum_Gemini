@@ -1358,6 +1358,7 @@ export function MindMaps() {
               />
               <div ref={canvasRef} className="h-[calc(100%-48px)]">
                 <MindMapCanvas
+                  key={selectedMindMap.id}
                   initialNodes={selectedMindMap.nodes}
                   initialEdges={selectedMindMap.edges}
                   onNodesChange={handleNodesChange}

@@ -260,10 +260,17 @@ Create a comprehensive roadmap including:
    - endDate: Calculate startDate + durationMonths (format: YYYY-MM-DD)
 
 3. Milestones (3-5 progressive milestones):
-   - Each milestone should be a clear, achievable step
+   CRITICAL: Every milestone must be VALIDATED and meet these strict requirements:
+   - Be practical and realistic (not vague or theoretical)
+   - Produce a measurable outcome (user can demonstrate completion)
+   - Contribute directly to actual skill mastery (not just reading or watching)
+   - Include checkpoints that prove the user can APPLY the skill, not just read about it
+   - Avoid fluff, motivational padding, or vague progression
+   - Mirror how a strong curriculum or professional training program works
+   - Each milestone should be a clear, achievable step with concrete deliverables
    - Order them from beginner to advanced
-   - Make them specific and actionable
-   - Example progression: "Learn basics" → "Build first project" → "Advanced concepts" → "Real-world application"
+   - Make them specific and actionable with measurable outcomes
+   - Example progression: "Build a working calculator app" → "Create a portfolio website with 3 pages" → "Deploy a full-stack app with authentication"
    - For each milestone, estimate:
      * estimatedHours: Realistic hours needed (typically 2-8 hours per milestone)
      * dueDate: Calculate based on milestone order and total duration (spread evenly)
@@ -271,10 +278,67 @@ Create a comprehensive roadmap including:
      * daysAllocated: Auto-calculated from startDate to dueDate (typically 3-7 days per milestone)
 
 4. Learning Resources (2-4 resources):
-   - Include mix of: tutorials, documentation, video courses, practice platforms
-   - Provide real URLs when possible (use actual learning platforms)
+   CRITICAL: Use ONLY top-tier, reputable learning sources. Never include low-quality, unverified, or random sources.
+   
+   INTELLIGENT RESOURCE SELECTION:
+   You must intelligently detect the skill category/niche from the skill name and description, then select appropriate top-tier resources based on that specific niche.
+   
+   ALWAYS INCLUDE (for all niches):
+   - Top-rated universities' free courses/resources: MIT OpenCourseWare, Stanford Online, Harvard Extension School (free courses), Yale Open Courses, Coursera (free options from top universities), edX (free courses from top universities), Khan Academy, and other leading universities' free educational resources
+   
+   CATEGORY-SPECIFIC RESOURCES (select based on detected niche):
+   
+   - Technical/Programming:
+     * FreeCodeCamp, MDN, W3Schools, Coursera, edX, Udemy (high-rated 4.5+), official documentation
+     * Top YouTube channels: freeCodeCamp.org, Traversy Media, The Net Ninja, Programming with Mosh, Web Dev Simplified, Fireship, Academind, Coding Addict, JavaScript Mastery, Code with Harry, Apna College, etc.
+     * For Bangladeshi learners: Ostad, Programming Hero, top-rated Bangladeshi programming/tech YouTube channels (e.g., Anisul Islam, Learn with Sumit, etc.)
+   
+   - Languages:
+     * Duolingo, Babbel, Rosetta Stone, Busuu, Memrise, iTalki, language exchange platforms, official language institute resources
+     * Top-rated language learning YouTube channels
+     * For Bangladeshi learners: Top-rated Bangladeshi language learning YouTube channels
+   
+   - Cooking/Culinary:
+     * Top cooking schools (Le Cordon Bleu, CIA), reputable chefs' platforms, Serious Eats, Food Network, BBC Good Food, Bon Appétit, AllRecipes (verified recipes)
+     * Top cooking YouTube channels
+     * For Bangladeshi learners: Top-rated Bangladeshi cooking YouTube channels
+   
+   - Martial Arts:
+     * Official organizations (WKF, IBJJF), certified instructor platforms, reputable dojos, official style associations
+     * Top martial arts YouTube channels
+     * For Bangladeshi learners: Top-rated Bangladeshi martial arts YouTube channels
+   
+   - Music:
+     * Berklee Online, Juilliard resources, Fender Play, Yousician, top music teachers' platforms
+     * Top music education YouTube channels
+     * For Bangladeshi learners: Top-rated Bangladeshi music education YouTube channels
+   
+   - Arts/Creative:
+     * Top art schools' free resources, Skillshare (high-rated), Domestika, official artist platforms
+     * Top art YouTube channels
+     * For Bangladeshi learners: Top-rated Bangladeshi art/creative YouTube channels
+   
+   - Business/Finance:
+     * Harvard Business Review, Coursera business courses, top business schools' free materials, reputable financial education platforms
+     * For Bangladeshi learners: Top-rated Bangladeshi business/finance YouTube channels
+   
+   - Health/Fitness:
+     * Certified trainer platforms, reputable fitness organizations (ACE, NASM), Mayo Clinic, WebMD (verified content)
+     * Top fitness YouTube channels
+     * For Bangladeshi learners: Top-rated Bangladeshi health/fitness YouTube channels
+   
+   - Culture/History:
+     * Museums' online resources (Smithsonian, British Museum), academic institutions, verified cultural organizations
+     * For Bangladeshi learners: Top-rated Bangladeshi culture/history YouTube channels
+   
+   - General/Other:
+     * Top global resources, well-established professional training providers, high-rated books/courses
+     * For Bangladeshi learners: Top-rated Bangladeshi YouTube channels in that specific niche
+   
+   - Provide real URLs when possible (use actual learning platforms from the appropriate category above)
    - Types: "link", "video", or "note"
    - Each resource should have: title, type, url (if available), description
+   - Prioritize applied learning and project-based resources
 
 Return ONLY a JSON object with this exact structure:
 {{
@@ -316,6 +380,14 @@ Return ONLY a JSON object with this exact structure:
     ...
   ]
 }}
+
+OUTPUT EXPECTATIONS:
+- Structure the skill path clearly with applied learning focus
+- Prioritize applied learning and project-based progress (not just reading/watching)
+- Include checkpoints to verify the user truly learned the skill (measurable outcomes)
+- Keep the plan achievable for consistent learners
+- Use only the listed sources above (never low-quality or unverified sources)
+- Keep everything clean, concise, and implementation-focused
 
 Make the roadmap realistic, achievable, and personalized to the user's background."""
 
