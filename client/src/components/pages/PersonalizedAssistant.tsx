@@ -164,9 +164,11 @@ export function PersonalizedAssistant() {
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const recordingStartTimeRef = useRef<number | null>(null);
   
-  // File attachment state
+  // File attachment state with metadata
   const [attachments, setAttachments] = useState<File[]>([]);
+  const attachmentMetadataRef = useRef<Map<File, { duration?: number }>>(new Map());
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   // Pending extraction state for inline confirmation
@@ -338,6 +340,7 @@ export function PersonalizedAssistant() {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const recorder = new MediaRecorder(stream);
         audioChunksRef.current = [];
+        recordingStartTimeRef.current = Date.now();
         
         recorder.ondataavailable = (event) => {
           if (event.data.size > 0) {
@@ -345,10 +348,46 @@ export function PersonalizedAssistant() {
           }
         };
         
-        recorder.onstop = () => {
+        recorder.onstop = async () => {
           const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          
+          // Calculate duration
+          let duration = 0;
+          if (recordingStartTimeRef.current) {
+            duration = Math.round((Date.now() - recordingStartTimeRef.current) / 1000); // duration in seconds
+          }
+          
+          // Try to get more accurate duration from the audio blob
+          try {
+            const audioUrl = URL.createObjectURL(audioBlob);
+            const audio = new Audio(audioUrl);
+            await Promise.race([
+              new Promise((resolve, reject) => {
+                audio.onloadedmetadata = () => {
+                  duration = Math.round(audio.duration);
+                  URL.revokeObjectURL(audioUrl);
+                  resolve(null);
+                };
+                audio.onerror = () => {
+                  URL.revokeObjectURL(audioUrl);
+                  reject(new Error('Failed to load audio'));
+                };
+              }),
+              new Promise((_, reject) => 
+                setTimeout(() => reject(new Error('Timeout')), 2000)
+              )
+            ]);
+          } catch (error) {
+            // Fallback to calculated duration if audio metadata fails
+            console.warn('Could not get audio duration from metadata, using calculated duration');
+          }
+          
           // Create a file from the blob
           const audioFile = new File([audioBlob], `voice-message-${Date.now()}.webm`, { type: 'audio/webm' });
+          
+          // Store duration metadata
+          attachmentMetadataRef.current.set(audioFile, { duration });
+          
           setAttachments(prev => [...prev, audioFile]);
           // Stop all tracks
           stream.getTracks().forEach(track => track.stop());
@@ -394,7 +433,30 @@ export function PersonalizedAssistant() {
   };
 
   const removeAttachment = (index: number) => {
-    setAttachments(prev => prev.filter((_, i) => i !== index));
+    setAttachments(prev => {
+      const fileToRemove = prev[index];
+      if (fileToRemove) {
+        attachmentMetadataRef.current.delete(fileToRemove);
+      }
+      return prev.filter((_, i) => i !== index);
+    });
+  };
+  
+  // Format duration in MM:SS or M:SS format
+  const formatDuration = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+  
+  // Get display name for attachment
+  const getAttachmentDisplayName = (file: File): string => {
+    if (file.type.startsWith('audio/')) {
+      const metadata = attachmentMetadataRef.current.get(file);
+      const duration = metadata?.duration || 0;
+      return `voice message (${formatDuration(duration)})`;
+    }
+    return file.name;
   };
 
   const handleClearChat = () => {
@@ -423,7 +485,7 @@ export function PersonalizedAssistant() {
     // Build user message content
     let userContent = message.trim();
     if (attachments.length > 0) {
-      const attachmentNames = attachments.map(f => f.name).join(', ');
+      const attachmentNames = attachments.map(f => getAttachmentDisplayName(f)).join(', ');
       if (userContent) {
         userContent += `\n\n📎 Attachments: ${attachmentNames}`;
       } else {
