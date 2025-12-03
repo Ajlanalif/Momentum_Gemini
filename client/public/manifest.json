@@ -11,18 +11,6 @@
   "icons": [
     {
       "src": "/icon-192.png",
-      "sizes": "144x144",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icon-192.png",
-      "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
@@ -41,10 +29,11 @@
     },
     {
       "src": "/Icon black.png",
-      "sizes": "1024x1024",
+      "sizes": "1000x1000",
       "type": "image/png",
       "purpose": "any"
     }
-  ]
+  ],
+  "screenshots": []
 }
 
