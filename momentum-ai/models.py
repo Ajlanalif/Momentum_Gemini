@@ -136,3 +136,52 @@ class SyllabusTask(BaseModel):
 class GenerateSyllabusTasksResponse(BaseModel):
     tasks: List[SyllabusTask]
 
+
+# Multimodal chat models
+class MultimodalChatRequest(BaseModel):
+    user_id: str
+    user_name: Optional[str] = None
+    message: Optional[str] = None  # Can be empty if only media is provided
+    image_base64: Optional[str] = None  # Base64 encoded image
+    audio_base64: Optional[str] = None  # Base64 encoded audio
+    mime_type: Optional[str] = None  # e.g., 'image/jpeg', 'audio/webm'
+    conversation_history: Optional[List[dict]] = []
+    structured_context: Optional[str] = None
+    context_type: Optional[str] = None  # 'syllabus_extraction', 'assignment_extraction', etc.
+
+
+class ExtractedSyllabus(BaseModel):
+    course_name: Optional[str] = None
+    course_code: Optional[str] = None
+    instructor: Optional[str] = None
+    topics: Optional[List[str]] = []
+    assignments: Optional[List[dict]] = []  # [{title, description, dueDate}]
+    exams: Optional[List[dict]] = []  # [{title, date, topics}]
+    schedule: Optional[List[dict]] = []  # [{week, topic, readings}]
+    raw_text: Optional[str] = None
+
+
+class ExtractedAssignment(BaseModel):
+    title: Optional[str] = None
+    course_name: Optional[str] = None
+    course_code: Optional[str] = None
+    description: Optional[str] = None
+    due_date: Optional[str] = None
+    requirements: Optional[List[str]] = []
+    raw_text: Optional[str] = None
+
+
+class DocumentExtractionResponse(BaseModel):
+    document_type: str  # 'syllabus', 'assignment', 'notes', 'unknown'
+    confidence: float  # 0.0 to 1.0
+    extracted_data: Optional[dict] = None  # ExtractedSyllabus or ExtractedAssignment as dict
+    suggested_course: Optional[dict] = None  # {id, name, code} if matched
+    message: str  # Human-readable summary
+    requires_confirmation: bool = True  # Whether user should confirm before saving
+
+
+class VoiceTranscriptionResponse(BaseModel):
+    transcription: str
+    language: Optional[str] = None
+    confidence: Optional[float] = None
+

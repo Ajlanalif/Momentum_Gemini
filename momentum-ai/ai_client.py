@@ -1,8 +1,10 @@
 # ai_client.py
-from typing import List
+from typing import List, Optional
 import hashlib
+import base64
 from cachetools import TTLCache
 from google import genai
+from google.genai import types
 from config import GEMINI_API_KEY, GEMINI_MODEL
 
 # Initialize Google GenAI client
@@ -152,4 +154,110 @@ def call_gemini_generate(prompt: str, use_fast_model: bool = False) -> str:
         except Exception as fallback_error:
             print(f"Fallback model also failed: {fallback_error}")
             return "Error: Unable to generate response from Gemini API"
+
+
+def call_gemini_multimodal(
+    prompt: str,
+    image_base64: Optional[str] = None,
+    audio_base64: Optional[str] = None,
+    mime_type: str = "image/jpeg"
+) -> str:
+    """
+    Generate content using Gemini with multimodal inputs (image or audio).
+    
+    Args:
+        prompt: Text prompt for the model
+        image_base64: Base64 encoded image data (optional)
+        audio_base64: Base64 encoded audio data (optional)
+        mime_type: MIME type of the media (e.g., 'image/jpeg', 'image/png', 'audio/webm')
+    
+    Returns:
+        Generated text response from Gemini
+    """
+    fallback_model = "gemini-2.5-flash-lite"
+    
+    try:
+        contents = []
+        
+        # Add media part if provided
+        if image_base64:
+            image_bytes = base64.b64decode(image_base64)
+            contents.append(
+                types.Part.from_bytes(
+                    data=image_bytes,
+                    mime_type=mime_type
+                )
+            )
+        elif audio_base64:
+            audio_bytes = base64.b64decode(audio_base64)
+            contents.append(
+                types.Part.from_bytes(
+                    data=audio_bytes,
+                    mime_type=mime_type
+                )
+            )
+        
+        # Add text prompt
+        contents.append(prompt)
+        
+        # Generate content with multimodal input
+        resp = genai_client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=contents
+        )
+        
+        # Extract text from response
+        if hasattr(resp, 'text') and resp.text:
+            return resp.text
+        
+        # Fallback extraction
+        if hasattr(resp, 'candidates') and resp.candidates:
+            for candidate in resp.candidates:
+                if hasattr(candidate, 'content') and candidate.content:
+                    if hasattr(candidate.content, 'parts') and candidate.content.parts:
+                        for part in candidate.content.parts:
+                            if hasattr(part, 'text') and part.text:
+                                return part.text
+        
+        return str(resp)
+        
+    except Exception as e:
+        print(f"Multimodal with primary model failed: {e}")
+        print(f"Retrying with fallback model: {fallback_model}")
+        
+        try:
+            contents = []
+            
+            if image_base64:
+                image_bytes = base64.b64decode(image_base64)
+                contents.append(
+                    types.Part.from_bytes(
+                        data=image_bytes,
+                        mime_type=mime_type
+                    )
+                )
+            elif audio_base64:
+                audio_bytes = base64.b64decode(audio_base64)
+                contents.append(
+                    types.Part.from_bytes(
+                        data=audio_bytes,
+                        mime_type=mime_type
+                    )
+                )
+            
+            contents.append(prompt)
+            
+            resp = genai_client.models.generate_content(
+                model=fallback_model,
+                contents=contents
+            )
+            
+            if hasattr(resp, 'text') and resp.text:
+                return resp.text
+            
+            return str(resp)
+            
+        except Exception as fallback_error:
+            print(f"Fallback multimodal also failed: {fallback_error}")
+            return "Error: Unable to process multimodal content"
 

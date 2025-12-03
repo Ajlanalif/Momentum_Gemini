@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Sparkles, X, Loader2, Trash2, AlertTriangle, Settings } from 'lucide-react';
+import { Send, Sparkles, X, Loader2, Trash2, AlertTriangle, Settings, Mic, MicOff, Paperclip, Image, FileText } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Textarea } from '../ui/textarea';
 import { ScrollArea } from '../ui/scroll-area';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
-import { aiChatAPI } from '@/lib/api';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { aiChatAPI, coursesAPI } from '@/lib/api';
 import { toast } from 'sonner';
 import { useNotifications } from '@/lib/NotificationContext';
 import { ContextWindow } from '../modals/ContextWindow';
@@ -158,6 +159,134 @@ export function PersonalizedAssistant() {
   const [contextWindowOpen, setContextWindowOpen] = useState(false);
   const [clearChatDialogOpen, setClearChatDialogOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  // Voice recording state
+  const [isRecording, setIsRecording] = useState(false);
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  
+  // File attachment state
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  // Pending extraction state for inline confirmation
+  const [pendingExtraction, setPendingExtraction] = useState<{
+    document_type: string;
+    extracted_data: Record<string, any> | null;
+    suggested_course: { id: string; name: string; code?: string } | null;
+    confidence: number;
+  } | null>(null);
+  
+  // User's courses for extraction matching
+  const [userCourses, setUserCourses] = useState<Array<{ id: string; name: string; code?: string }>>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
+  const [savingExtraction, setSavingExtraction] = useState(false);
+
+  // Fetch user courses on mount
+  useEffect(() => {
+    const fetchCourses = async () => {
+      try {
+        const response = await coursesAPI.getAll();
+        if (response && Array.isArray(response)) {
+          setUserCourses(response.map((c: any) => ({
+            id: c.id,
+            name: c.courseName || c.name,
+            code: c.courseCode || c.code
+          })));
+        }
+      } catch (error) {
+        console.error('Error fetching courses:', error);
+      }
+    };
+    fetchCourses();
+  }, []);
+
+  // Handle saving extracted syllabus
+  const handleSaveSyllabus = async (createNew: boolean) => {
+    if (!pendingExtraction?.extracted_data) return;
+    
+    setSavingExtraction(true);
+    try {
+      const response = await aiChatAPI.saveSyllabus({
+        courseId: createNew ? undefined : (selectedCourseId || pendingExtraction.suggested_course?.id),
+        extractedData: pendingExtraction.extracted_data,
+        createNewCourse: createNew
+      });
+      
+      if (response.success) {
+        toast.success(response.message || 'Syllabus saved successfully!');
+        setPendingExtraction(null);
+        setSelectedCourseId('');
+        
+        // Refresh courses list
+        const coursesResponse = await coursesAPI.getAll();
+        if (coursesResponse && Array.isArray(coursesResponse)) {
+          setUserCourses(coursesResponse.map((c: any) => ({
+            id: c.id,
+            name: c.courseName || c.name,
+            code: c.courseCode || c.code
+          })));
+        }
+        
+        // Add confirmation message to chat
+        const confirmMessage: Message = {
+          id: Date.now(),
+          type: 'ai',
+          content: `✅ ${response.message}`,
+          timestamp: formatTime()
+        };
+        setMessages(prev => [...prev, confirmMessage]);
+      } else {
+        toast.error('Failed to save syllabus');
+      }
+    } catch (error) {
+      console.error('Error saving syllabus:', error);
+      toast.error('Failed to save syllabus');
+    } finally {
+      setSavingExtraction(false);
+    }
+  };
+
+  // Handle saving extracted assignment
+  const handleSaveAssignment = async () => {
+    if (!pendingExtraction?.extracted_data || !selectedCourseId) {
+      toast.error('Please select a course');
+      return;
+    }
+    
+    setSavingExtraction(true);
+    try {
+      const response = await aiChatAPI.saveAssignment(selectedCourseId, pendingExtraction.extracted_data);
+      
+      if (response.success) {
+        toast.success(response.message || 'Assignment saved successfully!');
+        setPendingExtraction(null);
+        setSelectedCourseId('');
+        
+        // Add confirmation message to chat
+        const confirmMessage: Message = {
+          id: Date.now(),
+          type: 'ai',
+          content: `✅ ${response.message}`,
+          timestamp: formatTime()
+        };
+        setMessages(prev => [...prev, confirmMessage]);
+      } else {
+        toast.error('Failed to save assignment');
+      }
+    } catch (error) {
+      console.error('Error saving assignment:', error);
+      toast.error('Failed to save assignment');
+    } finally {
+      setSavingExtraction(false);
+    }
+  };
+
+  // Dismiss extraction
+  const handleDismissExtraction = () => {
+    setPendingExtraction(null);
+    setSelectedCourseId('');
+  };
 
   // Handle user changes - load their chat history or reset
   useEffect(() => {
@@ -195,6 +324,79 @@ export function PersonalizedAssistant() {
     return new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   };
 
+  // Voice recording handlers
+  const handleVoiceRecord = async () => {
+    if (isRecording) {
+      // Stop recording
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      setIsRecording(false);
+    } else {
+      // Start recording
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        
+        recorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+          }
+        };
+        
+        recorder.onstop = () => {
+          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          // Create a file from the blob
+          const audioFile = new File([audioBlob], `voice-message-${Date.now()}.webm`, { type: 'audio/webm' });
+          setAttachments(prev => [...prev, audioFile]);
+          // Stop all tracks
+          stream.getTracks().forEach(track => track.stop());
+          toast.success('Voice recorded! Click send to include it.');
+        };
+        
+        recorder.start();
+        setMediaRecorder(recorder);
+        setIsRecording(true);
+        toast.info('Recording started...');
+      } catch (error) {
+        console.error('Error accessing microphone:', error);
+        toast.error('Could not access microphone. Please check permissions.');
+      }
+    }
+  };
+
+  // File upload handlers
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) {
+      const fileArray = Array.from(files);
+      const maxSize = 20 * 1024 * 1024; // 20MB limit
+      
+      const validFiles = fileArray.filter(file => {
+        if (file.size > maxSize) {
+          toast.error(`${file.name} is too large. Max size is 20MB.`);
+          return false;
+        }
+        return true;
+      });
+      
+      setAttachments(prev => [...prev, ...validFiles]);
+      
+      if (validFiles.length > 0) {
+        toast.success(`${validFiles.length} file(s) attached`);
+      }
+    }
+    // Reset input
+    if (e.target) {
+      e.target.value = '';
+    }
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handleClearChat = () => {
     setClearChatDialogOpen(true);
   };
@@ -216,19 +418,32 @@ export function PersonalizedAssistant() {
   };
 
   const handleSendMessage = async () => {
-    if (!message.trim() || loading) return;
+    if ((!message.trim() && attachments.length === 0) || loading) return;
+
+    // Build user message content
+    let userContent = message.trim();
+    if (attachments.length > 0) {
+      const attachmentNames = attachments.map(f => f.name).join(', ');
+      if (userContent) {
+        userContent += `\n\n📎 Attachments: ${attachmentNames}`;
+      } else {
+        userContent = `📎 Sent ${attachments.length} file(s): ${attachmentNames}`;
+      }
+    }
 
     const userMessage: Message = {
       id: Date.now(),
       type: 'user',
-      content: message.trim(),
+      content: userContent,
       timestamp: formatTime()
     };
 
     // Add user message immediately
     setMessages(prev => [...prev, userMessage]);
     const currentMessage = message.trim();
+    const currentAttachments = [...attachments];
     setMessage('');
+    setAttachments([]);
     setLoading(true);
 
     try {
@@ -240,8 +455,114 @@ export function PersonalizedAssistant() {
           content: m.content
         }));
 
-      // Call API (current message is sent separately, history is for context)
-      const response = await aiChatAPI.chat(currentMessage, conversationHistory);
+      // Check if we have audio, image, or document attachments for multimodal processing
+      const audioFile = currentAttachments.find(f => f.type.startsWith('audio/'));
+      const imageFile = currentAttachments.find(f => f.type.startsWith('image/'));
+      const pdfFile = currentAttachments.find(f => f.type === 'application/pdf');
+      // For other document types, we'll need to handle them differently
+      const documentFile = pdfFile || imageFile;
+
+      // Helper function to convert file to base64
+      const fileToBase64 = (file: File): Promise<string> => {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onload = () => {
+            const result = reader.result as string;
+            // Remove data URL prefix (e.g., "data:image/jpeg;base64,")
+            const base64 = result.split(',')[1];
+            resolve(base64);
+          };
+          reader.onerror = error => reject(error);
+        });
+      };
+
+      let response;
+
+      // If we have audio, transcribe it first
+      if (audioFile) {
+        try {
+          const audioBase64 = await fileToBase64(audioFile);
+          const transcriptionResult = await aiChatAPI.processAudio(audioBase64, audioFile.type);
+          
+          if (transcriptionResult.success && transcriptionResult.data) {
+            const transcription = transcriptionResult.data.transcription;
+            
+            if (transcription === '[No speech detected]') {
+              const aiMessage: Message = {
+                id: Date.now() + 1,
+                type: 'ai',
+                content: "I couldn't detect any speech in the audio. Could you try again?",
+                timestamp: formatTime()
+              };
+              setMessages(prev => [...prev, aiMessage]);
+              setLoading(false);
+              return;
+            }
+            
+            // Use transcription as the message
+            const messageWithTranscription = currentMessage 
+              ? `${currentMessage}\n\n🎙️ Voice transcription: "${transcription}"`
+              : transcription;
+            
+            // Now process with regular chat or image/pdf if present
+            if (documentFile) {
+              const docBase64 = await fileToBase64(documentFile);
+              response = await aiChatAPI.multimodalChat({
+                message: messageWithTranscription,
+                image_base64: docBase64,
+                mime_type: documentFile.type,
+                conversation_history: conversationHistory
+              });
+            } else {
+              response = await aiChatAPI.chat(messageWithTranscription, conversationHistory);
+            }
+          } else {
+            toast.error('Failed to transcribe audio');
+            setLoading(false);
+            return;
+          }
+        } catch (error) {
+          console.error('Audio transcription error:', error);
+          toast.error('Failed to process audio');
+          setLoading(false);
+          return;
+        }
+      }
+      // If we have an image or PDF (without audio), process it
+      else if (documentFile) {
+        try {
+          const docBase64 = await fileToBase64(documentFile);
+          response = await aiChatAPI.multimodalChat({
+            message: currentMessage || (pdfFile ? 'Please analyze this PDF document.' : 'Please analyze this image.'),
+            image_base64: docBase64,
+            mime_type: documentFile.type,
+            conversation_history: conversationHistory
+          });
+          
+          // Check if there's extraction data for confirmation
+          if (response.success && response.data?.extraction) {
+            const extraction = response.data.extraction;
+            if (extraction.requires_confirmation && extraction.extracted_data) {
+              setPendingExtraction({
+                document_type: extraction.document_type,
+                extracted_data: extraction.extracted_data,
+                suggested_course: extraction.suggested_course,
+                confidence: extraction.confidence
+              });
+            }
+          }
+        } catch (error) {
+          console.error('Document processing error:', error);
+          toast.error('Failed to process document');
+          setLoading(false);
+          return;
+        }
+      }
+      // Regular text-only chat
+      else {
+        response = await aiChatAPI.chat(currentMessage, conversationHistory);
+      }
 
       if (response.success && response.data) {
         const aiMessage: Message = {
@@ -252,10 +573,13 @@ export function PersonalizedAssistant() {
         };
         setMessages(prev => [...prev, aiMessage]);
 
+        // Cast response.data to any for actionResults checking (different response types)
+        const responseData = response.data as any;
+
         // Check action results from backend (more reliable than checking actions)
-        if (response.data.actionResults && response.data.actionResults.length > 0) {
+        if (responseData.actionResults && responseData.actionResults.length > 0) {
           // Process skill results
-          const skillResults = response.data.actionResults.filter((result: any) => result.type === 'add_skill' || result.type === 'update_skill');
+          const skillResults = responseData.actionResults.filter((result: any) => result.type === 'add_skill' || result.type === 'update_skill');
           if (skillResults.length > 0) {
             const successfulSkills = skillResults.filter((r: any) => r.success);
             const failedSkills = skillResults.filter((r: any) => !r.success);
@@ -281,7 +605,7 @@ export function PersonalizedAssistant() {
           }
 
           // Process finance results
-          const financeResults = response.data.actionResults.filter((result: any) => 
+          const financeResults = responseData.actionResults.filter((result: any) => 
             ['add_expense', 'add_income', 'add_savings_goal', 'update_savings_goal', 'delete_finance'].includes(result.type)
           );
           if (financeResults.length > 0) {
@@ -337,7 +661,7 @@ export function PersonalizedAssistant() {
           }
 
           // Process journal results
-          const journalResults = response.data.actionResults.filter((result: any) => 
+          const journalResults = responseData.actionResults.filter((result: any) => 
             ['add_journal', 'update_journal', 'delete_journal'].includes(result.type)
           );
           if (journalResults.length > 0) {
@@ -372,7 +696,7 @@ export function PersonalizedAssistant() {
           }
 
           // Process assignment results
-          const assignmentResults = response.data.actionResults.filter((result: any) => 
+          const assignmentResults = responseData.actionResults.filter((result: any) => 
             ['add_assignment', 'update_assignment', 'delete_assignment'].includes(result.type)
           );
           if (assignmentResults.length > 0) {
@@ -413,7 +737,7 @@ export function PersonalizedAssistant() {
           }
 
           // Process lifestyle results
-          const lifestyleResults = response.data.actionResults.filter((result: any) => 
+          const lifestyleResults = responseData.actionResults.filter((result: any) => 
             ['add_lifestyle', 'update_lifestyle', 'delete_lifestyle'].includes(result.type)
           );
           if (lifestyleResults.length > 0) {
@@ -451,7 +775,7 @@ export function PersonalizedAssistant() {
           }
 
           // Process habit results
-          const habitResults = response.data.actionResults.filter((result: any) => 
+          const habitResults = responseData.actionResults.filter((result: any) => 
             ['add_habit', 'update_habit', 'delete_habit', 'toggle_habit'].includes(result.type)
           );
           if (habitResults.length > 0) {
@@ -489,9 +813,9 @@ export function PersonalizedAssistant() {
               toast.error(`Failed to process habit action: ${result.error || 'Unknown error'}`);
             });
           }
-        } else if (response.data.actions && response.data.actions.length > 0) {
+        } else if (responseData.actions && responseData.actions.length > 0) {
           // Fallback: check actions if actionResults not available
-          const skillActions = response.data.actions.filter((action: any) => action.type === 'add_skill');
+          const skillActions = responseData.actions.filter((action: any) => action.type === 'add_skill');
           if (skillActions.length > 0) {
             window.dispatchEvent(new CustomEvent('skillCreated', { 
               detail: { skills: skillActions.map((a: any) => a.data.name) } 
@@ -576,6 +900,150 @@ export function PersonalizedAssistant() {
                 {messages.map((msg) => (
                   <MessageBubble key={msg.id} msg={msg} />
                 ))}
+                
+                {/* Inline Extraction Confirmation */}
+                {pendingExtraction && (
+                  <div className="flex justify-start">
+                    <div className="max-w-[90%] sm:max-w-[80%]">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-green-500 to-green-600 flex items-center justify-center shadow-sm">
+                          <FileText className="w-3.5 h-3.5 text-white" />
+                        </div>
+                        <span className="text-xs font-medium text-foreground">Document Extracted</span>
+                      </div>
+                      <div className="rounded-lg rounded-bl-md px-4 py-3 bg-card border border-green-200 dark:border-green-800 shadow-sm">
+                        <div className="space-y-3">
+                          {/* Document Type Badge */}
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 capitalize">
+                              {pendingExtraction.document_type}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              Confidence: {Math.round(pendingExtraction.confidence * 100)}%
+                            </span>
+                          </div>
+                          
+                          {/* Extracted Info Summary */}
+                          {pendingExtraction.extracted_data && (
+                            <div className="text-sm space-y-1">
+                              {pendingExtraction.document_type === 'syllabus' && (
+                                <>
+                                  <p><strong>Course:</strong> {pendingExtraction.extracted_data.course_code || ''} {pendingExtraction.extracted_data.course_name || 'Unknown Course'}</p>
+                                  {pendingExtraction.extracted_data.instructor && (
+                                    <p><strong>Instructor:</strong> {pendingExtraction.extracted_data.instructor}</p>
+                                  )}
+                                  {pendingExtraction.extracted_data.topics?.length > 0 && (
+                                    <p><strong>Topics:</strong> {pendingExtraction.extracted_data.topics.slice(0, 3).join(', ')}{pendingExtraction.extracted_data.topics.length > 3 ? '...' : ''}</p>
+                                  )}
+                                  {pendingExtraction.extracted_data.assignments?.length > 0 && (
+                                    <p><strong>Assignments found:</strong> {pendingExtraction.extracted_data.assignments.length}</p>
+                                  )}
+                                </>
+                              )}
+                              {pendingExtraction.document_type === 'assignment' && (
+                                <>
+                                  <p><strong>Title:</strong> {pendingExtraction.extracted_data.title || 'Untitled'}</p>
+                                  {pendingExtraction.extracted_data.due_date && (
+                                    <p><strong>Due:</strong> {pendingExtraction.extracted_data.due_date}</p>
+                                  )}
+                                  {pendingExtraction.extracted_data.description && (
+                                    <p className="text-muted-foreground line-clamp-2">{pendingExtraction.extracted_data.description}</p>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
+                          
+                          {/* Course Selection */}
+                          {(pendingExtraction.document_type === 'syllabus' || pendingExtraction.document_type === 'assignment') && (
+                            <div className="space-y-2">
+                              {pendingExtraction.suggested_course ? (
+                                <p className="text-sm text-green-600 dark:text-green-400">
+                                  ✓ Matched to: <strong>{pendingExtraction.suggested_course.code || ''} {pendingExtraction.suggested_course.name}</strong>
+                                </p>
+                              ) : userCourses.length > 0 ? (
+                                <div className="flex items-center gap-2">
+                                  <label className="text-sm font-medium">Select Course:</label>
+                                  <select
+                                    value={selectedCourseId}
+                                    onChange={(e) => setSelectedCourseId(e.target.value)}
+                                    className="flex-1 h-8 px-2 text-sm border border-border rounded-md bg-background"
+                                  >
+                                    <option value="">Choose a course...</option>
+                                    {userCourses.map(course => (
+                                      <option key={course.id} value={course.id}>
+                                        {course.code ? `${course.code} - ` : ''}{course.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              ) : (
+                                <p className="text-sm text-muted-foreground">No courses found. A new course will be created.</p>
+                              )}
+                            </div>
+                          )}
+                          
+                          {/* Action Buttons */}
+                          <div className="flex flex-wrap gap-2 pt-2">
+                            {pendingExtraction.document_type === 'syllabus' && (
+                              <>
+                                {pendingExtraction.suggested_course ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleSaveSyllabus(false)}
+                                    disabled={savingExtraction}
+                                    className="bg-green-600 hover:bg-green-700"
+                                  >
+                                    {savingExtraction ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                                    Update Course
+                                  </Button>
+                                ) : selectedCourseId ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleSaveSyllabus(false)}
+                                    disabled={savingExtraction}
+                                    className="bg-green-600 hover:bg-green-700"
+                                  >
+                                    {savingExtraction ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                                    Add to Selected Course
+                                  </Button>
+                                ) : null}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleSaveSyllabus(true)}
+                                  disabled={savingExtraction}
+                                >
+                                  Create New Course
+                                </Button>
+                              </>
+                            )}
+                            {pendingExtraction.document_type === 'assignment' && (
+                              <Button
+                                size="sm"
+                                onClick={handleSaveAssignment}
+                                disabled={savingExtraction || (!selectedCourseId && !pendingExtraction.suggested_course)}
+                                className="bg-green-600 hover:bg-green-700"
+                              >
+                                {savingExtraction ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                                Save Assignment
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={handleDismissExtraction}
+                              disabled={savingExtraction}
+                            >
+                              Dismiss
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {loading && (
                   <div className="flex justify-start">
                     <div className="max-w-[85%] sm:max-w-[75%]">
@@ -601,29 +1069,126 @@ export function PersonalizedAssistant() {
 
           {/* Input Area */}
           <div className="p-4 border-t border-border bg-muted/30">
-            <div className="flex items-end gap-3">
-              <div className="flex-1">
-                <Textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Type your message here..."
-                  className="resize-none min-h-[70px] max-h-[120px] border-border focus:border-primary focus:ring-primary/20 bg-background rounded-lg"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMessage();
-                    }
-                  }}
-                  disabled={loading}
+            {/* Attachment Preview */}
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-3">
+                {attachments.map((file, index) => (
+                  <div key={index} className="flex items-center gap-2 bg-background border border-border rounded-lg px-3 py-2">
+                    {file.type.startsWith('image/') ? (
+                      <Image className="w-4 h-4 text-primary" />
+                    ) : (
+                      <FileText className="w-4 h-4 text-primary" />
+                    )}
+                    <span className="text-sm text-foreground max-w-[150px] truncate">{file.name}</span>
+                    <button
+                      onClick={() => removeAttachment(index)}
+                      className="text-muted-foreground hover:text-destructive transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Recording Indicator */}
+            {isRecording && (
+              <div className="flex items-center gap-2 mb-3 text-destructive">
+                <div className="w-3 h-3 bg-destructive rounded-full animate-pulse" />
+                <span className="text-sm font-medium">Recording... Click mic to stop</span>
+              </div>
+            )}
+
+            {/* Text Input - Full Width */}
+            <div className="mb-3">
+              <Textarea
+                value={message}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  // Auto-resize textarea
+                  e.target.style.height = 'auto';
+                  e.target.style.height = Math.min(e.target.scrollHeight, 200) + 'px';
+                }}
+                placeholder="Type your message here..."
+                className="w-full resize-none min-h-[60px] border-border focus:border-primary focus:ring-primary/20 bg-background rounded-lg"
+                style={{ maxHeight: '200px', overflow: 'auto' }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                disabled={loading}
+              />
+            </div>
+
+            {/* Bottom Row - Buttons and Helper Text */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {/* Voice Button */}
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant={isRecording ? "destructive" : "outline"}
+                        size="icon"
+                        className="flex-shrink-0 h-9 w-9 rounded-lg"
+                        onClick={handleVoiceRecord}
+                        disabled={loading}
+                      >
+                        {isRecording ? (
+                          <MicOff className="w-4 h-4" />
+                        ) : (
+                          <Mic className="w-4 h-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{isRecording ? 'Stop recording' : 'Voice input'}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+
+                {/* File Upload Button */}
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="flex-shrink-0 h-9 w-9 rounded-lg"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={loading}
+                      >
+                        <Paperclip className="w-4 h-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Attach file or image</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*,.pdf,.doc,.docx,.txt,.md"
+                  onChange={handleFileSelect}
+                  className="hidden"
                 />
-                <p className="text-xs text-muted-foreground mt-1.5 ml-1">
+
+                <p className="text-xs text-muted-foreground ml-2">
                   Press Enter to send, Shift + Enter for new line
                 </p>
               </div>
+
+              {/* Send Button */}
               <Button
                 onClick={handleSendMessage}
-                disabled={loading || !message.trim()}
-                className="flex-shrink-0 h-10 px-6 bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed transition-all rounded-lg shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30"
+                disabled={loading || (!message.trim() && attachments.length === 0)}
+                className="flex-shrink-0 h-9 px-5 bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed transition-all rounded-lg shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

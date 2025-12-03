@@ -763,6 +763,97 @@ export const aiChatAPI = {
     });
   },
 
+  // Multimodal: Process image for document extraction
+  processImage: async (imageBase64: string, mimeType: string, message?: string) => {
+    return apiRequest<{
+      success: boolean;
+      data: {
+        document_type: 'syllabus' | 'assignment' | 'notes' | 'exam' | 'unknown';
+        confidence: number;
+        extracted_data: Record<string, any> | null;
+        suggested_course: { id: string; name: string; code?: string } | null;
+        message: string;
+        requires_confirmation: boolean;
+      };
+    }>('/ai/multimodal/process/image', {
+      method: 'POST',
+      body: JSON.stringify({ image_base64: imageBase64, mime_type: mimeType, message }),
+    });
+  },
+
+  // Multimodal: Process audio for speech-to-text
+  processAudio: async (audioBase64: string, mimeType: string) => {
+    return apiRequest<{
+      success: boolean;
+      data: {
+        transcription: string;
+        language?: string;
+        confidence?: number;
+      };
+    }>('/ai/multimodal/process/audio', {
+      method: 'POST',
+      body: JSON.stringify({ audio_base64: audioBase64, mime_type: mimeType }),
+    });
+  },
+
+  // Multimodal: Save extracted syllabus data
+  saveSyllabus: async (data: { 
+    courseId?: string; 
+    extractedData: Record<string, any>; 
+    createNewCourse?: boolean 
+  }) => {
+    return apiRequest<{
+      success: boolean;
+      data: {
+        course: Record<string, any>;
+        assignmentsCreated: number;
+        examsCreated: number;
+      };
+      message: string;
+    }>('/ai/multimodal/save/syllabus', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // Multimodal: Save extracted assignment data
+  saveAssignment: async (courseId: string, extractedData: Record<string, any>) => {
+    return apiRequest<{
+      success: boolean;
+      data: Record<string, any>;
+      message: string;
+    }>('/ai/multimodal/save/assignment', {
+      method: 'POST',
+      body: JSON.stringify({ courseId, extractedData }),
+    });
+  },
+
+  // Multimodal chat with attachments
+  multimodalChat: async (data: {
+    message?: string;
+    image_base64?: string;
+    audio_base64?: string;
+    mime_type?: string;
+    conversation_history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  }) => {
+    return apiRequest<{
+      success: boolean;
+      data: {
+        response: string;
+        extraction?: {
+          document_type: string;
+          confidence: number;
+          extracted_data: Record<string, any> | null;
+          suggested_course: { id: string; name: string; code?: string } | null;
+          requires_confirmation: boolean;
+        };
+      };
+    }>('/ai/multimodal/chat', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
   generateDailySummary: async () => {
     return apiRequest<{
       success: boolean;
